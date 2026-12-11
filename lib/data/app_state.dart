@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
@@ -40,6 +41,10 @@ class AppState extends ChangeNotifier {
   Set<String> onboarded = {};
   int installedAt = 0;
 
+  final List<StreamSubscription> _privateSubs = [];
+  final Map<String, void Function()> _seeders = {};
+  bool _crewDocSeen = false, _crewFull = false;
+
   SharedPreferences? _sp;
   final _rand = Random();
   String _uid(String p) => '${p}_${_rand.nextInt(1 << 30).toRadixString(36)}';
@@ -58,7 +63,13 @@ class AppState extends ChangeNotifier {
     _backfillImages();
     await NotificationService.init();
     await FirebaseService.init();
-    if (FirebaseService.enabled) _startSync();
+    if (FirebaseService.enabled) {
+      // With Firebase, private data comes only from the server, for the person who is signed in.
+      orders = []; staff = []; partners = []; notices = [];
+      if (session != null && !FirebaseService.signedIn) session = null;
+      _startPublicSync();
+      if (session != null) _startPrivateSync();
+    }
     ready = true;
     _save();
     notifyListeners();
@@ -127,13 +138,17 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void _startSync() {
+  /// Shop data everyone may read: products, categories, banners and settings.
+  void _startPublicSync() {
     void bind<T>(String col, List<T> seedRows, String Function(T) idOf, Map<String, dynamic> Function(T) toMap,
         T Function(Map) from, void Function(List<T>) assign) {
       FirebaseService.listen(col, (rows) {
         if (rows.isEmpty) {
-          for (final r in seedRows) { FirebaseService.set(col, idOf(r), toMap(r)); }
+          // Only the owner may fill an empty shop with the starter catalogue.
+          _seeders[col] = () { for (final r in seedRows) { FirebaseService.set(col, idOf(r), toMap(r)); } };
+          _runSeeders();
         } else {
+          _seeders.remove(col);
           assign(rows.map(from).toList());
           _changed();
         }
@@ -142,39 +157,107 @@ class AppState extends ChangeNotifier {
     bind<Product>('products', products, (e) => e.id, (e) => e.toMap(), Product.fromMap, (v) => products = v);
     bind<ShopCategory>('categories', categories, (e) => e.slug, (e) => e.toMap(), ShopCategory.fromMap, (v) => categories = v);
     bind<PromoBanner>('banners', banners, (e) => e.id, (e) => e.toMap(), PromoBanner.fromMap, (v) => banners = v);
-    bind<Staff>('staff', staff, (e) => e.id, (e) => e.toMap(), Staff.fromMap, (v) => staff = v);
-    bind<Partner>('partners', partners, (e) => e.id, (e) => e.toMap(), Partner.fromMap, (v) => partners = v);
-    FirebaseService.listen('orders', (rows) {
+    FirebaseService.listen('settings', (rows) {
+      if (rows.isEmpty) {
+        _seeders['settings'] = () => FirebaseService.set('settings', 'main', settings.toMap());
+        _runSeeders();
+      } else {
+        settings = Settings.fromMap(rows.first);
+        _changed();
+      }
+    });
+  }
+
+  void _runSeeders() {
+    if (session?.role != 'owner' || _seeders.isEmpty) return;
+    for (final f in _seeders.values.toList()) { f(); }
+    _seeders.clear();
+  }
+
+  void _stopPrivateSync() {
+    for (final sub in _privateSubs) { sub.cancel(); }
+    _privateSubs.clear();
+    _crewDocSeen = false; _crewFull = false;
+  }
+
+  /// Orders, notices, partners and staff, limited to what this person's role may read.
+  void _startPrivateSync() {
+    final me = session;
+    if (!FirebaseService.enabled || me == null) return;
+    _stopPrivateSync();
+    void add(StreamSubscription? sub) { if (sub != null) _privateSubs.add(sub); }
+    void ordersFrom(List<Map<String, dynamic>> rows) {
       orders = rows.map(Order.fromMap).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       _changed();
-    });
-    FirebaseService.listen('notices', (rows) {
+    }
+    void noticesFrom(List<Map<String, dynamic>> rows) {
       notices = rows.map(Notice.fromMap).toList()..sort((a, b) => b.at.compareTo(a.at));
       _changed();
-    });
-    FirebaseService.listen('settings', (rows) {
-      if (rows.isNotEmpty) { settings = Settings.fromMap(rows.first); _changed(); }
-    });
+    }
+    void partnersFrom(List<Map<String, dynamic>> rows) { partners = rows.map(Partner.fromMap).toList(); _changed(); }
+
+    void crewStreams(List<Object> noticeAudiences) {
+      add(FirebaseService.listen('orders', ordersFrom));
+      add(FirebaseService.listen('notices', noticesFrom, field: 'audience', whereIn: noticeAudiences));
+      add(FirebaseService.listen('partners', partnersFrom));
+    }
+
+    switch (me.role) {
+      case 'customer':
+        add(FirebaseService.listen('orders', ordersFrom, field: 'customerPhone', equals: me.id));
+        add(FirebaseService.listen('notices', noticesFrom, field: 'audience', whereIn: [me.id, 'customers']));
+        add(FirebaseService.listen('partners', partnersFrom));
+      case 'owner':
+        add(FirebaseService.listen('orders', ordersFrom));
+        add(FirebaseService.listen('notices', noticesFrom, field: 'audience', whereIn: ['staff', 'owner']));
+        add(FirebaseService.listen('partners', partnersFrom));
+        add(FirebaseService.listen('staff', (rows) { staff = rows.map(Staff.fromMap).toList(); _changed(); }));
+        _runSeeders();
+      case 'staff':
+        add(FirebaseService.listenDoc('staff', me.id.toLowerCase(), (m) {
+          _crewDocSeen = true;
+          staff = m == null ? [] : [Staff.fromMap(m)];
+          if (m != null) { me.name = m['name'] ?? me.name; me.phone = m['phone'] ?? me.phone; }
+          if (m != null && m['status'] == 'approved' && !_crewFull) { _crewFull = true; crewStreams(['staff']); }
+          _changed();
+        }));
+      case 'delivery':
+        add(FirebaseService.listenDoc('partners', me.id, (m) {
+          _crewDocSeen = true;
+          if (m != null) {
+            final p = Partner.fromMap(m);
+            partners = [p];
+            me.name = p.name; me.phone = p.phone;
+            if (p.status == 'approved' && !_crewFull) { _crewFull = true; crewStreams(['delivery', 'delivery:${me.id}']); }
+          } else {
+            partners = [];
+          }
+          _changed();
+        }));
+    }
   }
 
   // ------------------------------------------------------------------ auth
   void _signedIn(Session s) {
     session = s;
     NotificationService.requestPermission();
+    _startPrivateSync();
+    _runSeeders();
     _changed();
   }
 
   /// Returns an error message, or null on success.
   Future<String?> signInCustomer(String phone, String otp, {String? name}) async {
+    var accountId = phone;
     try {
       if (FirebaseService.enabled) {
-        await FirebaseService.verifyOtp(otp);
+        accountId = await FirebaseService.verifyOtp(otp);
       } else if (otp != Config.demoOtp) {
         return 'Wrong OTP. In demo mode use ${Config.demoOtp}';
       }
     } catch (e) { return e.toString(); }
     if (name != null && name.trim().isNotEmpty) customerName = name.trim();
-    _signedIn(Session('customer', phone, customerName, phone));
+    _signedIn(Session('customer', accountId, customerName, phone));
     return null;
   }
 
@@ -210,7 +293,14 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  String? signInStaff(String id, String pin) {
+  Future<String?> signInStaff(String id, String pin) async {
+    if (FirebaseService.enabled) {
+      try {
+        await FirebaseService.crewSignIn(FirebaseService.staffEmail(id), pin, 'Invalid employee ID or PIN');
+      } catch (e) { return e.toString(); }
+      _signedIn(Session('staff', id.trim().toUpperCase(), id.trim().toUpperCase()));
+      return null;
+    }
     final s = staff.where((e) => e.id.toLowerCase() == id.trim().toLowerCase()).firstOrNull;
     if (s == null || s.pin != pin) return 'Invalid employee ID or PIN';
     if (!s.active) return 'This account is deactivated. Contact the owner';
@@ -218,7 +308,14 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  String? signInPartner(String phone, String pin) {
+  Future<String?> signInPartner(String phone, String pin) async {
+    if (FirebaseService.enabled) {
+      try {
+        await FirebaseService.crewSignIn(FirebaseService.riderEmail(phone), pin, 'Invalid mobile number or PIN');
+      } catch (e) { return e.toString(); }
+      _signedIn(Session('delivery', FirebaseService.riderId(phone), phone.trim(), phone.trim()));
+      return null;
+    }
     final p = partners.where((e) => e.phone == phone.trim()).firstOrNull;
     if (p == null || p.pin != pin) return 'Invalid mobile number or PIN';
     if (!p.active) return 'This account is deactivated. Contact the owner';
@@ -231,20 +328,37 @@ class AppState extends ChangeNotifier {
   String get approval {
     final s = session;
     if (s == null) return 'approved';
-    if (s.role == 'staff') return staff.where((e) => e.id == s.id).firstOrNull?.status ?? 'removed';
-    if (s.role == 'delivery') return partners.where((e) => e.id == s.id).firstOrNull?.status ?? 'removed';
+    final notFound = FirebaseService.enabled && !_crewDocSeen ? 'pending' : 'removed';
+    if (s.role == 'staff') return staff.where((e) => e.id.toLowerCase() == s.id.toLowerCase()).firstOrNull?.status ?? notFound;
+    if (s.role == 'delivery') return partners.where((e) => e.id == s.id).firstOrNull?.status ?? notFound;
     return 'approved';
   }
 
   int get pendingStaff => staff.where((e) => e.status == 'pending').length;
   int get pendingPartners => partners.where((e) => e.status == 'pending').length;
 
-  ({String? error, String id}) signUpStaff(String name, String phone, String pin) {
-    if (staff.length >= 10) return (error: 'Staff requests are full. Ask the owner', id: '');
-    if (staff.any((e) => e.phone.isNotEmpty && e.phone == phone)) return (error: 'This mobile number is already registered', id: '');
-    var n = staff.length + 1;
-    late String id;
-    do { id = 'BM-STF-${n.toString().padLeft(2, '0')}'; n++; } while (staff.any((e) => e.id == id));
+  Future<({String? error, String id})> signUpStaff(String name, String phone, String pin) async {
+    var id = '';
+    if (FirebaseService.enabled) {
+      // Pick a free Employee ID: Firebase refuses an email that is already taken, so just retry.
+      String? failure;
+      for (var i = 0; i < 8 && id.isEmpty; i++) {
+        final tryId = 'BM-STF-${1000 + _rand.nextInt(9000)}';
+        try {
+          await FirebaseService.crewSignUp(FirebaseService.staffEmail(tryId), pin);
+          id = tryId;
+        } catch (e) {
+          failure = e.toString();
+          if (!failure.contains('already registered')) break;
+        }
+      }
+      if (id.isEmpty) return (error: failure ?? 'Could not create the account', id: '');
+    } else {
+      if (staff.length >= 10) return (error: 'Staff requests are full. Ask the owner', id: '');
+      if (staff.any((e) => e.phone.isNotEmpty && e.phone == phone)) return (error: 'This mobile number is already registered', id: '');
+      var n = staff.length + 1;
+      do { id = 'BM-STF-${n.toString().padLeft(2, '0')}'; n++; } while (staff.any((e) => e.id == id));
+    }
     final st = Staff(id: id, name: name.trim(), pin: pin, phone: phone, status: 'pending');
     saveStaff(st);
     _notify('owner', 'New staff request', '${st.name} (${st.id}) is waiting for your approval', kind: 'system');
@@ -252,9 +366,14 @@ class AppState extends ChangeNotifier {
     return (error: null, id: id);
   }
 
-  String? signUpPartner(String name, String phone, String pin, String vehicle) {
-    if (partners.any((e) => e.phone == phone)) return 'This mobile number is already registered';
-    final p = Partner(id: 'd${DateTime.now().millisecondsSinceEpoch}', name: name.trim(), phone: phone, pin: pin, vehicle: vehicle.trim(), status: 'pending');
+  Future<String?> signUpPartner(String name, String phone, String pin, String vehicle) async {
+    final id = FirebaseService.enabled ? FirebaseService.riderId(phone) : 'd${DateTime.now().millisecondsSinceEpoch}';
+    if (FirebaseService.enabled) {
+      try { await FirebaseService.crewSignUp(FirebaseService.riderEmail(phone), pin); } catch (e) { return e.toString(); }
+    } else if (partners.any((e) => e.phone == phone)) {
+      return 'This mobile number is already registered';
+    }
+    final p = Partner(id: id, name: name.trim(), phone: phone, pin: pin, vehicle: vehicle.trim(), status: 'pending');
     savePartner(p);
     _notify('owner', 'New delivery partner request', '${p.name} (${p.phone}) is waiting for your approval', kind: 'system');
     _signedIn(Session('delivery', p.id, p.name, p.phone));
@@ -281,8 +400,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    _stopPrivateSync();
     await FirebaseService.signOut();
     session = null;
+    if (FirebaseService.enabled) { orders = []; staff = []; partners = []; notices = []; }
     _changed();
   }
 
@@ -414,13 +535,13 @@ class AppState extends ChangeNotifier {
   void saveStaff(Staff s) {
     final i = staff.indexWhere((x) => x.id == s.id);
     i >= 0 ? staff[i] = s : staff.add(s);
-    FirebaseService.set('staff', s.id, s.toMap());
+    FirebaseService.set('staff', s.id.toLowerCase(), {...s.toMap(), if (FirebaseService.enabled) 'pin': ''});
     _changed();
   }
 
   void deleteStaff(String id) {
     staff.removeWhere((s) => s.id == id);
-    FirebaseService.delete('staff', id);
+    FirebaseService.delete('staff', id.toLowerCase());
     _changed();
   }
 
@@ -433,7 +554,7 @@ class AppState extends ChangeNotifier {
   void savePartner(Partner p) {
     final i = partners.indexWhere((x) => x.id == p.id);
     i >= 0 ? partners[i] = p : partners.add(p);
-    FirebaseService.set('partners', p.id, p.toMap());
+    FirebaseService.set('partners', p.id, {...p.toMap(), if (FirebaseService.enabled) 'pin': ''});
     _changed();
   }
 

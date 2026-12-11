@@ -51,9 +51,9 @@ class _SignInScreenState extends State<SignInScreen> {
         case 'owner':
           err = await s.signInOwner(id.text, secret.text);
         case 'staff':
-          err = s.signInStaff(id.text, secret.text);
+          err = await s.signInStaff(id.text, secret.text);
         default:
-          err = s.signInPartner(id.text.replaceAll(' ', ''), secret.text);
+          err = await s.signInPartner(id.text.replaceAll(' ', ''), secret.text);
       }
     } catch (e) { err = e.toString(); }
     if (mounted) setState(() { busy = false; error = err; });
@@ -70,7 +70,7 @@ class _SignInScreenState extends State<SignInScreen> {
       Field('Mobile number', ctrl: phone, type: TextInputType.phone, maxLen: 10, prefix: '+91  ', hint: '98450 11223'),
       Field('Create a 4-digit PIN', ctrl: pin, type: TextInputType.number, maxLen: 4),
       if (rider) Field('Vehicle', ctrl: veh, hint: 'Bike · KA 05 AB 1234'),
-      GButton('Send request', icon: Icons.send_rounded, onTap: () {
+      GButton('Send request', icon: Icons.send_rounded, onTap: () async {
         final ph = phone.text.replaceAll(' ', '');
         if (name.text.trim().isEmpty || ph.length != 10 || pin.text.length != 4) {
           toast(ctx, 'Enter your name, 10-digit mobile and a 4-digit PIN', error: true);
@@ -79,9 +79,9 @@ class _SignInScreenState extends State<SignInScreen> {
         String? err;
         String idMsg = '';
         if (rider) {
-          err = s.signUpPartner(name.text, ph, pin.text, veh.text);
+          err = await s.signUpPartner(name.text, ph, pin.text, veh.text);
         } else {
-          final r = s.signUpStaff(name.text, ph, pin.text);
+          final r = await s.signUpStaff(name.text, ph, pin.text);
           err = r.error;
           idMsg = r.id;
         }

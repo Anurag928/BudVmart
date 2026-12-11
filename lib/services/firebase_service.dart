@@ -30,14 +30,27 @@ class FirebaseService {
     FirebaseFirestore.instance.collection(col).doc(id).delete();
   }
 
+  /// Live list of a collection. Pass [field] with [equals] or [whereIn] to read only what the signed-in
+  /// person is allowed to see (the security rules require such a filter for private data).
   static StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? listen(
-      String col, void Function(List<Map<String, dynamic>> rows) cb) {
+      String col, void Function(List<Map<String, dynamic>> rows) cb,
+      {String? field, Object? equals, List<Object>? whereIn}) {
     if (!enabled) return null;
-    return FirebaseFirestore.instance
-        .collection(col)
-        .snapshots()
-        .listen((s) => cb(s.docs.map((d) => d.data()).toList()));
+    Query<Map<String, dynamic>> q = FirebaseFirestore.instance.collection(col);
+    if (field != null && equals != null) q = q.where(field, isEqualTo: equals);
+    if (field != null && whereIn != null) q = q.where(field, whereIn: whereIn);
+    return q.snapshots().listen((s) => cb(s.docs.map((d) => d.data()).toList()), onError: (_) {});
   }
+
+  /// Live single document. [cb] gets null when it does not exist.
+  static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? listenDoc(
+      String col, String id, void Function(Map<String, dynamic>? data) cb) {
+    if (!enabled) return null;
+    return FirebaseFirestore.instance.collection(col).doc(id).snapshots().listen((d) => cb(d.data()), onError: (_) {});
+  }
+
+  static String? get uid => enabled ? FirebaseAuth.instance.currentUser?.uid : null;
+  static bool get signedIn => enabled && FirebaseAuth.instance.currentUser != null;
 
   // ---------- Auth ----------
   static Future<void> emailLogin(String email, String password) async {
@@ -61,11 +74,49 @@ class FirebaseService {
     return done.future;
   }
 
-  static Future<void> verifyOtp(String code) async {
+  static Future<String> verifyOtp(String code) async {
     final id = _verificationId;
     if (id == null) throw 'Request an OTP first';
     final cred = PhoneAuthProvider.credential(verificationId: id, smsCode: code);
-    await FirebaseAuth.instance.signInWithCredential(cred);
+    return (await FirebaseAuth.instance.signInWithCredential(cred)).user!.uid;
+  }
+
+  // ---------- staff and delivery partners use real Firebase accounts too (no PIN is stored in the database)
+  static String staffEmail(String id) => '${id.trim().toLowerCase()}@staff.budvmart.app';
+  static String riderId(String phone) => 'd${phone.trim()}';
+  static String riderEmail(String phone) => '${riderId(phone)}@rider.budvmart.app';
+  static String _crewPassword(String pin) => 'bvm-$pin';
+
+  static String _authError(Object e, String notFound) {
+    if (e is FirebaseAuthException) {
+      switch (e.code) {
+        case 'user-not-found':
+        case 'wrong-password':
+        case 'invalid-credential':
+        case 'invalid-email':
+          return notFound;
+        case 'email-already-in-use':
+          return 'This account is already registered. Sign in instead';
+        case 'too-many-requests':
+          return 'Too many attempts. Try again in a few minutes';
+        case 'network-request-failed':
+          return 'No internet connection';
+      }
+      return e.message ?? e.code;
+    }
+    return e.toString();
+  }
+
+  static Future<void> crewSignUp(String email, String pin) async {
+    try {
+      await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _crewPassword(pin));
+    } catch (e) { throw _authError(e, 'Could not create the account'); }
+  }
+
+  static Future<void> crewSignIn(String email, String pin, String notFound) async {
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: _crewPassword(pin));
+    } catch (e) { throw _authError(e, notFound); }
   }
 
   /// Google sign-in. Returns null when the user closes the account picker.

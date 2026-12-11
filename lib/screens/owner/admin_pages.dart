@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../models/models.dart';
+import '../../services/firebase_service.dart';
 import '../../services/location_service.dart';
 import '../../widgets/common.dart';
 
@@ -171,7 +172,7 @@ class StaffPermissionsScreen extends StatelessWidget {
     final list = [...s.staff]..sort((a, b) => (b.status == 'pending' ? 1 : 0) - (a.status == 'pending' ? 1 : 0));
     return Scaffold(
       appBar: AppBar(title: const Text('Staff permissions'), actions: [
-        IconButton(icon: const Icon(Icons.person_add_alt_1_rounded, color: C.leaf600), onPressed: () => _add(context, s)),
+        if (!FirebaseService.enabled) IconButton(icon: const Icon(Icons.person_add_alt_1_rounded, color: C.leaf600), onPressed: () => _add(context, s)),
       ]),
       body: s.staff.isEmpty
           ? const EmptyState('👥', 'No staff yet', hint: 'Add up to 10 staff accounts.')
@@ -241,7 +242,7 @@ class DeliverySettingsScreen extends StatelessWidget {
     final st = s.settings;
     return Scaffold(
       appBar: AppBar(title: const Text('Delivery settings'), actions: [
-        IconButton(icon: const Icon(Icons.person_add_alt_1_rounded, color: C.leaf600), onPressed: () => _addPartner(context, s)),
+        if (!FirebaseService.enabled) IconButton(icon: const Icon(Icons.person_add_alt_1_rounded, color: C.leaf600), onPressed: () => _addPartner(context, s)),
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(18, 4, 18, 24), children: [
         Panel(child: Row(children: [
