@@ -477,3 +477,45 @@ String clock(int ms) {
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
   return '$h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
 }
+
+
+/// A staff / rider sign-up request the owner can approve, reject or remove.
+class ApprovalCard extends StatelessWidget {
+  final String title, subtitle, role, status;
+  final VoidCallback onApprove, onReject;
+  final Future<void> Function() onRemove;
+  const ApprovalCard({super.key, required this.title, required this.subtitle, required this.role, required this.status,
+      required this.onApprove, required this.onReject, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = status == 'pending';
+    return Panel(
+      color: pending ? C.marigold.withOpacity(.14) : Colors.white,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          CircleAvatar(backgroundColor: C.leaf100, child: Text(title.isEmpty ? '?' : title[0], style: body(16, w: FontWeight.w900, color: C.leaf800))),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: body(15, w: FontWeight.w800)),
+            Text(subtitle, style: body(12, color: C.soft)),
+          ])),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: (pending ? C.marigold : C.petal).withOpacity(.2), borderRadius: BorderRadius.circular(20)),
+            child: Text(pending ? 'Waiting' : 'Rejected', style: body(11, w: FontWeight.w800, color: pending ? const Color(0xFF8A5A00) : C.petal)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Text('$role request', style: body(12, color: C.mute)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: SoftButton('Approve', icon: Icons.check_rounded, onTap: onApprove)),
+          const SizedBox(width: 10),
+          if (pending) Expanded(child: SoftButton('Reject', icon: Icons.close_rounded, onTap: onReject))
+          else Expanded(child: SoftButton('Remove', icon: Icons.delete_outline_rounded, onTap: onRemove)),
+        ]),
+      ]),
+    );
+  }
+}

@@ -168,6 +168,7 @@ class StaffPermissionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    final list = [...s.staff]..sort((a, b) => (b.status == 'pending' ? 1 : 0) - (a.status == 'pending' ? 1 : 0));
     return Scaffold(
       appBar: AppBar(title: const Text('Staff permissions'), actions: [
         IconButton(icon: const Icon(Icons.person_add_alt_1_rounded, color: C.leaf600), onPressed: () => _add(context, s)),
@@ -175,10 +176,18 @@ class StaffPermissionsScreen extends StatelessWidget {
       body: s.staff.isEmpty
           ? const EmptyState('👥', 'No staff yet', hint: 'Add up to 10 staff accounts.')
           : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(18, 4, 18, 24), itemCount: s.staff.length, separatorBuilder: (_, __) => const SizedBox(height: 12),
+              padding: const EdgeInsets.fromLTRB(18, 4, 18, 24), itemCount: list.length, separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (_, i) {
-                final st = s.staff[i];
+                final st = list[i];
                 void save() => s.saveStaff(st);
+                if (st.status != 'approved') {
+                  return ApprovalCard(
+                    title: st.name, subtitle: '${st.id} · ${st.phone.isEmpty ? 'no mobile' : '+91 ${st.phone}'}', role: 'Staff', status: st.status,
+                    onApprove: () => s.setStaffStatus(st.id, 'approved'),
+                    onReject: () => s.setStaffStatus(st.id, 'rejected'),
+                    onRemove: () async { if (await confirm(context, 'Remove ${st.name}?', 'The request will be deleted.', yes: 'Remove', danger: true)) s.deleteStaff(st.id); },
+                  ).rise(i);
+                }
                 return Panel(
                   child: Column(children: [
                     Row(children: [
@@ -268,7 +277,17 @@ class DeliverySettingsScreen extends StatelessWidget {
         _slider('Max delivery radius', '${st.maxRadiusKm.toStringAsFixed(0)} km', st.maxRadiusKm, 1, 30, (v) { st.maxRadiusKm = v.roundToDouble(); s.saveSettings(); }),
         _slider('Partner payout / delivery', '₹${st.partnerPayout}', st.partnerPayout.toDouble(), 0, 100, (v) { st.partnerPayout = v.round(); s.saveSettings(); }),
         SectionTitle('Delivery partners', trailing: Pill('${s.partners.length}')),
-        for (final p in s.partners)
+        for (final p in s.partners.where((x) => x.status != 'approved'))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: ApprovalCard(
+              title: p.name, subtitle: '+91 ${p.phone}${p.vehicle.isEmpty ? '' : '\n${p.vehicle}'}', role: 'Delivery partner', status: p.status,
+              onApprove: () => s.setPartnerStatus(p.id, 'approved'),
+              onReject: () => s.setPartnerStatus(p.id, 'rejected'),
+              onRemove: () async { if (await confirm(context, 'Remove ${p.name}?', 'The request will be deleted.', yes: 'Remove', danger: true)) s.deletePartner(p.id); },
+            ),
+          ),
+        for (final p in s.partners.where((x) => x.status == 'approved'))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Panel(child: Row(children: [

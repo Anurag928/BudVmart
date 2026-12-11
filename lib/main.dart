@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/theme.dart';
 import 'data/app_state.dart';
 import 'screens/auth/onboarding.dart';
+import 'screens/auth/pending_approval.dart';
 import 'screens/auth/sign_in.dart';
 import 'screens/customer/customer_shell.dart';
 import 'screens/delivery/delivery_shell.dart';
@@ -42,15 +43,15 @@ class Root extends StatelessWidget {
     } else {
       page = switch (s.session!.role) {
         'owner' => const OwnerShell(),
-        'staff' => const StaffShell(),
-        'delivery' => const DeliveryShell(),
+        'staff' => s.approval == 'approved' ? const StaffShell() : const PendingApprovalScreen(),
+        'delivery' => s.approval == 'approved' ? const DeliveryShell() : const PendingApprovalScreen(),
         _ => s.needsOnboarding ? const OnboardingScreen() : const CustomerShell(),
       };
     }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 450),
       switchInCurve: Curves.easeOutCubic,
-      child: KeyedSubtree(key: ValueKey('${s.ready}-${s.session?.role}-${s.session?.id}-${s.needsOnboarding}'), child: page),
+      child: KeyedSubtree(key: ValueKey('${s.ready}-${s.session?.role}-${s.session?.id}-${s.needsOnboarding}-${s.approval}'), child: page),
     );
   }
 }

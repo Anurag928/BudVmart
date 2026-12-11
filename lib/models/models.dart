@@ -136,20 +136,20 @@ class Order {
 }
 
 class Staff {
-  String id, name, pin; bool active, products, prices, inventory, orders;
-  Staff({required this.id, required this.name, required this.pin, this.active = true,
+  String id, name, pin, phone, status; bool active, products, prices, inventory, orders;
+  Staff({required this.id, required this.name, required this.pin, this.phone = '', this.status = 'approved', this.active = true,
       this.products = false, this.prices = false, this.inventory = true, this.orders = true});
-  Map<String, dynamic> toMap() => {'id': id, 'name': name, 'pin': pin, 'active': active, 'products': products,
+  Map<String, dynamic> toMap() => {'id': id, 'name': name, 'pin': pin, 'phone': phone, 'status': status, 'active': active, 'products': products,
         'prices': prices, 'inventory': inventory, 'orders': orders};
-  factory Staff.fromMap(Map m) => Staff(id: m['id'], name: m['name'], pin: m['pin'], active: m['active'] ?? true,
+  factory Staff.fromMap(Map m) => Staff(id: m['id'], name: m['name'], pin: m['pin'], phone: m['phone'] ?? '', status: m['status'] ?? 'approved', active: m['active'] ?? true,
       products: m['products'] ?? false, prices: m['prices'] ?? false, inventory: m['inventory'] ?? true, orders: m['orders'] ?? true);
 }
 
 class Partner {
-  String id, name, phone, pin, vehicle; bool active; double rating;
-  Partner({required this.id, required this.name, required this.phone, required this.pin, this.vehicle = '', this.active = true, this.rating = 4.7});
-  Map<String, dynamic> toMap() => {'id': id, 'name': name, 'phone': phone, 'pin': pin, 'vehicle': vehicle, 'active': active, 'rating': rating};
-  factory Partner.fromMap(Map m) => Partner(id: m['id'], name: m['name'], phone: m['phone'], pin: m['pin'],
+  String id, name, phone, pin, vehicle, status; bool active; double rating;
+  Partner({required this.id, required this.name, required this.phone, required this.pin, this.vehicle = '', this.status = 'approved', this.active = true, this.rating = 4.7});
+  Map<String, dynamic> toMap() => {'id': id, 'name': name, 'phone': phone, 'pin': pin, 'vehicle': vehicle, 'status': status, 'active': active, 'rating': rating};
+  factory Partner.fromMap(Map m) => Partner(id: m['id'], name: m['name'], phone: m['phone'], pin: m['pin'], status: m['status'] ?? 'approved',
       vehicle: m['vehicle'] ?? '', active: m['active'] ?? true, rating: _n(m['rating'], 4.7));
 }
 

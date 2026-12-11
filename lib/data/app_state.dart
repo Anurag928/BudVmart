@@ -226,6 +226,60 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  // ---- staff / rider sign-up with owner approval
+  /// 'approved', 'pending', 'rejected' or 'removed' for the signed-in staff member or rider.
+  String get approval {
+    final s = session;
+    if (s == null) return 'approved';
+    if (s.role == 'staff') return staff.where((e) => e.id == s.id).firstOrNull?.status ?? 'removed';
+    if (s.role == 'delivery') return partners.where((e) => e.id == s.id).firstOrNull?.status ?? 'removed';
+    return 'approved';
+  }
+
+  int get pendingStaff => staff.where((e) => e.status == 'pending').length;
+  int get pendingPartners => partners.where((e) => e.status == 'pending').length;
+
+  ({String? error, String id}) signUpStaff(String name, String phone, String pin) {
+    if (staff.length >= 10) return (error: 'Staff requests are full. Ask the owner', id: '');
+    if (staff.any((e) => e.phone.isNotEmpty && e.phone == phone)) return (error: 'This mobile number is already registered', id: '');
+    var n = staff.length + 1;
+    late String id;
+    do { id = 'BM-STF-${n.toString().padLeft(2, '0')}'; n++; } while (staff.any((e) => e.id == id));
+    final st = Staff(id: id, name: name.trim(), pin: pin, phone: phone, status: 'pending');
+    saveStaff(st);
+    _notify('owner', 'New staff request', '${st.name} (${st.id}) is waiting for your approval', kind: 'system');
+    _signedIn(Session('staff', id, st.name, phone));
+    return (error: null, id: id);
+  }
+
+  String? signUpPartner(String name, String phone, String pin, String vehicle) {
+    if (partners.any((e) => e.phone == phone)) return 'This mobile number is already registered';
+    final p = Partner(id: 'd${DateTime.now().millisecondsSinceEpoch}', name: name.trim(), phone: phone, pin: pin, vehicle: vehicle.trim(), status: 'pending');
+    savePartner(p);
+    _notify('owner', 'New delivery partner request', '${p.name} (${p.phone}) is waiting for your approval', kind: 'system');
+    _signedIn(Session('delivery', p.id, p.name, p.phone));
+    return null;
+  }
+
+  void setStaffStatus(String id, String status) {
+    final st = staff.where((e) => e.id == id).firstOrNull;
+    if (st == null) return;
+    st.status = status;
+    if (status == 'approved') st.active = true;
+    saveStaff(st);
+  }
+
+  void setPartnerStatus(String id, String status) {
+    final p = partners.where((e) => e.id == id).firstOrNull;
+    if (p == null) return;
+    p.status = status;
+    if (status == 'approved') {
+      p.active = true;
+      _notify('delivery:$id', 'You are approved', 'You can now receive delivery requests.', kind: 'system');
+    }
+    savePartner(p);
+  }
+
   Future<void> signOut() async {
     await FirebaseService.signOut();
     session = null;
@@ -370,6 +424,12 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void deletePartner(String id) {
+    partners.removeWhere((p) => p.id == id);
+    FirebaseService.delete('partners', id);
+    _changed();
+  }
+
   void savePartner(Partner p) {
     final i = partners.indexWhere((x) => x.id == p.id);
     i >= 0 ? partners[i] = p : partners.add(p);
@@ -466,7 +526,7 @@ class AppState extends ChangeNotifier {
     if (!o.declinedBy.contains(partnerId)) o.declinedBy.add(partnerId);
     FirebaseService.set('orders', o.id, o.toMap());
     _notify('staff', 'Rider declined', '${p.name} declined #${o.id}');
-    final active = partners.where((x) => x.active).map((x) => x.id);
+    final active = partners.where((x) => x.active && x.status == 'approved').map((x) => x.id);
     if (active.isNotEmpty && active.every(o.declinedBy.contains)) {
       _notify('staff', 'All riders declined #${o.id}', 'Open the order and assign a rider manually.');
     }
@@ -507,8 +567,9 @@ class AppState extends ChangeNotifier {
     final s = session;
     if (s == null) return {};
     return switch (s.role) {
-      'owner' || 'staff' => {'staff'},
-      'delivery' => {'delivery:${s.id}', 'delivery'},
+      'owner' => {'staff', 'owner'},
+      'staff' => approval == 'approved' ? {'staff'} : {},
+      'delivery' => approval == 'approved' ? {'delivery:${s.id}', 'delivery'} : {},
       _ => {s.id, 'customers'},
     };
   }

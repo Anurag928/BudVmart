@@ -59,6 +59,39 @@ class _SignInScreenState extends State<SignInScreen> {
     if (mounted) setState(() { busy = false; error = err; });
   }
 
+  void _signUp() {
+    final s = context.read<AppState>();
+    final rider = role == 'delivery';
+    final name = TextEditingController(), phone = TextEditingController(), pin = TextEditingController(), veh = TextEditingController();
+    showSheet(context, rider ? 'Delivery partner sign-up' : 'Staff sign-up', (ctx) => Column(children: [
+      Text('The owner must approve your request before you can use the app.', style: body(12.5, color: C.soft)),
+      const SizedBox(height: 12),
+      Field('Full name', ctrl: name, hint: 'Ravi Kumar'),
+      Field('Mobile number', ctrl: phone, type: TextInputType.phone, maxLen: 10, prefix: '+91  ', hint: '98450 11223'),
+      Field('Create a 4-digit PIN', ctrl: pin, type: TextInputType.number, maxLen: 4),
+      if (rider) Field('Vehicle', ctrl: veh, hint: 'Bike · KA 05 AB 1234'),
+      GButton('Send request', icon: Icons.send_rounded, onTap: () {
+        final ph = phone.text.replaceAll(' ', '');
+        if (name.text.trim().isEmpty || ph.length != 10 || pin.text.length != 4) {
+          toast(ctx, 'Enter your name, 10-digit mobile and a 4-digit PIN', error: true);
+          return;
+        }
+        String? err;
+        String idMsg = '';
+        if (rider) {
+          err = s.signUpPartner(name.text, ph, pin.text, veh.text);
+        } else {
+          final r = s.signUpStaff(name.text, ph, pin.text);
+          err = r.error;
+          idMsg = r.id;
+        }
+        if (err != null) { toast(ctx, err, error: true); return; }
+        Navigator.pop(ctx);
+        if (idMsg.isNotEmpty && mounted) toast(context, 'Request sent. Your Employee ID is $idMsg');
+      }),
+    ]));
+  }
+
   ({String title, String sub, String label, IconData icon, TextInputType type, String hint, String secretLabel, String cta, bool phone}) get cfg => switch (role) {
         'owner' => (title: 'Owner control', sub: 'Store, pricing, analytics & staff', label: 'Owner email', icon: Icons.admin_panel_settings_rounded, type: TextInputType.emailAddress, hint: 'owner@budvmart.in', secretLabel: 'Password', cta: 'Sign in as Owner', phone: false),
         'staff' => (title: 'Staff operations', sub: 'Assigned orders, stock & product updates', label: 'Employee ID', icon: Icons.badge_rounded, type: TextInputType.text, hint: 'BM-STF-04', secretLabel: 'PIN', cta: 'Sign in as Staff', phone: false),
@@ -128,6 +161,11 @@ class _SignInScreenState extends State<SignInScreen> {
                           child: Text(error!, style: body(13, w: FontWeight.w700, color: C.petal)),
                         ).animate().shake(hz: 4, duration: 400.ms),
                       GButton(c.cta, onTap: submit, loading: busy, icon: Icons.arrow_forward_rounded),
+                      if (role == 'staff' || role == 'delivery')
+                        Center(child: TextButton(
+                          onPressed: _signUp,
+                          child: Text('New here? Request access', style: body(13.5, w: FontWeight.w800, color: C.leaf700)),
+                        )),
                       if (role == 'customer' && FirebaseService.enabled && !otpSent) ...[
                         const SizedBox(height: 14),
                         Row(children: [

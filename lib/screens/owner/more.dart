@@ -17,8 +17,8 @@ class MoreScreen extends StatelessWidget {
       (Icons.sell_rounded, 'Price management', 'Edit prices, bulk changes', const PricesScreen()),
       (Icons.category_rounded, 'Categories', 'Add, edit, reorder', const CategoriesAdminScreen()),
       (Icons.campaign_rounded, 'Homepage & offers', 'Banners, featured, discounts', const HomepageOffersScreen()),
-      (Icons.admin_panel_settings_rounded, 'Staff permissions', '${s.staff.length} accounts', const StaffPermissionsScreen()),
-      (Icons.local_shipping_rounded, 'Delivery settings', 'Fees, radius, partners', const DeliverySettingsScreen()),
+      (Icons.admin_panel_settings_rounded, 'Staff permissions', s.pendingStaff > 0 ? '${s.pendingStaff} waiting for approval' : '${s.staff.length} accounts', const StaffPermissionsScreen()),
+      (Icons.local_shipping_rounded, 'Delivery settings', s.pendingPartners > 0 ? '${s.pendingPartners} rider(s) waiting for approval' : 'Fees, radius, partners', const DeliverySettingsScreen()),
     ];
     return Scaffold(
       body: SafeArea(

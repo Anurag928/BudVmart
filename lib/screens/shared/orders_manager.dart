@@ -125,7 +125,7 @@ class OrderCard extends StatelessWidget {
 void pickPartner(BuildContext context, String orderId) {
   final s = context.read<AppState>();
   showSheet(context, 'Assign a rider manually', (ctx) {
-    final active = s.partners.where((p) => p.active).toList();
+    final active = s.partners.where((p) => p.active && p.status == 'approved').toList();
     if (active.isEmpty) return const EmptyState('', 'No active partners', image: 'assets/img/delivery.jpg', hint: 'Add one in Delivery Settings.');
     return Column(children: [
       for (final p in active)
