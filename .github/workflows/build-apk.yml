@@ -89,7 +89,10 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build APK
-        run: flutter build apk --release
+        env:
+          CLOUD: ${{ vars.CLOUDINARY_CLOUD }}
+          PRESET: ${{ vars.CLOUDINARY_PRESET }}
+        run: flutter build apk --release --dart-define=CLOUDINARY_CLOUD="$CLOUD" --dart-define=CLOUDINARY_PRESET="$PRESET"
 
       - uses: actions/upload-artifact@v4
         with:
