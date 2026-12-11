@@ -21,13 +21,19 @@ Edited Version by: Arad (Public domain) https://commons.wikimedia.org/wiki/File:
 
 Chosen by the store owner from Unsplash / web links (confirm licences before publishing; Unsplash+ "premium" and Google thumbnails are not free to reuse):
 - `p2.jpg`: owner-supplied photo #1
-- `p11.jpg`: owner-supplied photo #2
-- `p14.jpg`: owner-supplied photo #3
+- (replaced, see below) `p11.jpg`: owner-supplied photo #2
+- (replaced, see below) `p14.jpg`: owner-supplied photo #3
 - `p15.jpg`: owner-supplied photo #4
-- `p16.jpg`: owner-supplied photo #5
+- (replaced, see below) `p16.jpg`: owner-supplied photo #5
 - `cat_vegetables.jpg`: owner-supplied photo #6
 - `cat_groceries.jpg`: owner-supplied photo #7
 - `cat_juices.jpg`: owner-supplied photo #8
-- `cat_dairy.jpg`: owner-supplied photo #9
+- (replaced, see below) `cat_dairy.jpg`: owner-supplied photo #9
 - `hero.jpg`: owner-supplied photo #10
 - `delivery.jpg`: owner-supplied photo #11
+
+Replaced after a copyright review (all free to reuse with credit):
+- `p11.jpg`: Basmati Rice India, raw.jpg by cookbookman17 (CC BY 2.0) https://commons.wikimedia.org/wiki/File:Basmati_Rice_India,_raw.jpg
+- `p14.jpg`: Glass of sugarcane juice.jpg by Fgnievinski (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Glass_of_sugarcane_juice.jpg
+- `p16.jpg`: Homemade Paneer cottage cheese cut into cubes.JPG by Nithyasrm (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Homemade_Paneer_cottage_cheese_cut_into_cubes.JPG
+- `cat_dairy.jpg`: Milk Splash created with a Cherry.jpg by Tim Fields from England (CC BY 2.0) https://commons.wikimedia.org/wiki/File:Milk_Splash_created_with_a_Cherry.jpg

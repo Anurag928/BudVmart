@@ -37,6 +37,7 @@ class ProfileScreen extends StatelessWidget {
         _item(context, Icons.location_on_rounded, 'Delivery address', s.address.line1.isEmpty ? 'Add your address' : s.address.full, () => go(context, const AddressScreen())),
         _item(context, Icons.notifications_rounded, 'Notifications', '${s.unread} unread', () => go(context, const NotificationsScreen())),
         _item(context, Icons.favorite_rounded, 'Wishlist', '${s.wishlist.length} saved items', () => go(context, const WishlistScreen())),
+        _item(context, Icons.photo_library_rounded, 'Image credits', 'Photo sources and licences', () => go(context, const ImageCreditsScreen())),
         const SizedBox(height: 14),
         SoftButton('Sign out', danger: true, icon: Icons.logout_rounded, onTap: () async {
           if (await confirm(context, 'Sign out?', 'You can sign back in anytime with an OTP.', yes: 'Sign out')) {
@@ -203,4 +204,46 @@ class WishlistScreen extends StatelessWidget {
             ),
     );
   }
+}
+
+
+class ImageCreditsScreen extends StatelessWidget {
+  const ImageCreditsScreen({super.key});
+  static const _credits = [
+    ('Rice', 'Basmati Rice India, raw.jpg', 'cookbookman17', 'CC BY 2.0'),
+    ('Sugarcane juice', 'Glass of sugarcane juice.jpg', 'Fgnievinski', 'CC BY-SA 4.0'),
+    ('Paneer', 'Homemade Paneer cottage cheese cut into cubes.JPG', 'Nithyasrm', 'CC BY-SA 4.0'),
+    ('Dairy', 'Milk Splash created with a Cherry.jpg', 'Tim Fields', 'CC BY 2.0'),
+    ('Toor dal', 'Pigeon Pea (Toor Dal).jpg', 'Ajay Suresh', 'CC BY 2.0'),
+    ('Tomato', 'Tomato je.jpg', 'Softeis', 'CC BY-SA 3.0'),
+    ('Spinach', 'Basella alba leaves.jpg', 'Joydeep', 'CC BY-SA 3.0'),
+    ('Onion', 'Red Onion on White.JPG', 'Colin', 'CC BY-SA 3.0'),
+    ('Carrot', 'Carrots of many colors.jpg', 'Stephen Ausmus', 'Public domain'),
+    ('Mango', 'Mangos - single and halved.jpg', 'Ivar Leidus', 'CC BY-SA 4.0'),
+    ('Guava', 'Goiaba vermelha.jpg', 'Rodrigo.Argenton', 'CC BY-SA 4.0'),
+    ('Apple', 'Red Apple.jpg', 'Abhijit Tembhekar', 'CC BY 2.0'),
+    ('Rose', 'Red rose with black background.jpg', 'Laitche', 'CC BY-SA 4.0'),
+    ('Marigold', 'Ringelblume (Calendula officinalis)', 'Ermell', 'CC BY-SA 4.0'),
+    ('Orange juice', 'Orange juice 1 edit1.jpg', 'USDA, edited by Arad', 'Public domain'),
+    ('Fruits market', 'Municipal Market of São Paulo city.jpg', 'Wilfredo Rodríguez', 'CC BY-SA 4.0'),
+    ('Flowers', "Rosa 'Nostalgie'", 'Dominicus Johannes Bergsma', 'CC BY-SA 4.0'),
+  ];
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Image credits')),
+        body: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 30), children: [
+          Text('Product photos are from Wikimedia Commons under free licences. Thank you to the photographers.', style: body(13, color: C.soft)),
+          const SizedBox(height: 12),
+          for (final c in _credits)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(c.$1, style: body(14, w: FontWeight.w800)),
+                  Text('"${c.$2}" by ${c.$3} · ${c.$4}', style: body(12, color: C.soft)),
+                ]),
+              ),
+            ),
+        ]),
+      );
 }
