@@ -41,6 +41,8 @@ jobs:
               </queries>
               <application'''
           s = s.replace("<application", add, 1)
+          # pushes that arrive while the app is closed use the same high-importance channel
+          s = s.replace("<activity", '<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="budvmart_updates"/>\n        <activity', 1)
           s = s.replace('android:label="budvmart"', 'android:label="BudvMart"')
           open(p, "w").write(s)
 
@@ -92,7 +94,8 @@ jobs:
         env:
           CLOUD: ${{ vars.CLOUDINARY_CLOUD }}
           PRESET: ${{ vars.CLOUDINARY_PRESET }}
-        run: flutter build apk --release --dart-define=CLOUDINARY_CLOUD="$CLOUD" --dart-define=CLOUDINARY_PRESET="$PRESET"
+          PUSH: ${{ vars.PUSH_URL }}
+        run: flutter build apk --release --dart-define=CLOUDINARY_CLOUD="$CLOUD" --dart-define=CLOUDINARY_PRESET="$PRESET" --dart-define=PUSH_URL="$PUSH"
 
       - uses: actions/upload-artifact@v4
         with:

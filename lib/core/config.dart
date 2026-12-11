@@ -7,7 +7,10 @@ class Config {
   static const razorpayKey = String.fromEnvironment('RAZORPAY_KEY');
   static const cloudinaryCloud = String.fromEnvironment('CLOUDINARY_CLOUD');
   static const cloudinaryPreset = String.fromEnvironment('CLOUDINARY_PRESET');
+  /// Address of the free push relay (push-worker/worker.js), e.g. https://budvmart-push.yourname.workers.dev
+  static const pushUrl = String.fromEnvironment('PUSH_URL');
 
+  static bool get pushReady => pushUrl.isNotEmpty;
   static bool get razorpayReady => razorpayKey.isNotEmpty;
   static bool get cloudinaryReady => cloudinaryCloud.isNotEmpty && cloudinaryPreset.isNotEmpty;
 

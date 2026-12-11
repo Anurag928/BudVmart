@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config.dart';
 import '../models/models.dart';
 import '../services/firebase_service.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
+import '../services/push_service.dart';
 import 'seed.dart';
 
 class CartLineView {
@@ -21,7 +23,7 @@ class CartTotals {
   CartTotals(this.lines, this.subtotal, this.discount, this.deliveryFee, this.total, this.free);
 }
 
-class AppState extends ChangeNotifier {
+class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool ready = false;
   Session? session;
   List<Product> products = [];
@@ -45,12 +47,19 @@ class AppState extends ChangeNotifier {
   final Map<String, void Function()> _seeders = {};
   bool _crewDocSeen = false, _crewFull = false;
 
+  bool _foreground = true;
+  int _bootAt = DateTime.now().millisecondsSinceEpoch;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) { _foreground = state == AppLifecycleState.resumed; }
+
   SharedPreferences? _sp;
   final _rand = Random();
   String _uid(String p) => '${p}_${_rand.nextInt(1 << 30).toRadixString(36)}';
 
   // ------------------------------------------------------------------ boot
   Future<void> init() async {
+    WidgetsBinding.instance.addObserver(this);
     _sp = await SharedPreferences.getInstance();
     final raw = _sp!.getString('budvmart_db_v1');
     if (raw != null) {
@@ -124,7 +133,13 @@ class AppState extends ChangeNotifier {
     }));
   }
 
-  void _changed() { _fireNotifications(); _save(); notifyListeners(); }
+  void _changed() {
+    _fireNotifications();
+    _save();
+    // keep the device subscribed to exactly the push topics this person should receive
+    PushService.setAudiences(session == null ? {} : audiences);
+    notifyListeners();
+  }
 
   /// Shows a phone notification for each new notice addressed to the signed-in user.
   void _fireNotifications() {
@@ -134,6 +149,9 @@ class AppState extends ChangeNotifier {
       ..sort((a, b) => a.at.compareTo(b.at));
     for (final n in fresh) {
       notifiedIds.add(n.id);
+      // With push on, anything that happened while the app was closed or in the background was already
+      // shown by Firebase, so only show the ones that arrive while the app is open.
+      if (PushService.ready && (!_foreground || n.at < _bootAt)) continue;
       NotificationService.show(n.id, n.title, n.body);
     }
   }
@@ -403,6 +421,7 @@ class AppState extends ChangeNotifier {
     _stopPrivateSync();
     await FirebaseService.signOut();
     session = null;
+    await PushService.setAudiences({});
     if (FirebaseService.enabled) { orders = []; staff = []; partners = []; notices = []; }
     _changed();
   }
@@ -563,6 +582,7 @@ class AppState extends ChangeNotifier {
     final n = Notice(id: _uid('n'), audience: audience, title: title, body: body, kind: kind, at: DateTime.now().millisecondsSinceEpoch);
     notices.insert(0, n);
     FirebaseService.set('notices', n.id, n.toMap());
+    PushService.send(audience, title, body);
   }
 
   Order placeOrder({required String payMethod, required String payStatus, required String slot, String? paymentId}) {

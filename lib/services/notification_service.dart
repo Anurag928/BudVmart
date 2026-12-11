@@ -10,6 +10,12 @@ class NotificationService {
     try {
       const android = AndroidInitializationSettings('@mipmap/ic_launcher');
       await _plugin.initialize(const InitializationSettings(android: android));
+      // The same high-importance channel is used by pushes that arrive while the app is closed.
+      await _plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(const AndroidNotificationChannel(
+            'budvmart_updates', 'Orders & offers',
+            description: 'Order updates, delivery requests and new arrivals', importance: Importance.high));
       _ready = true;
     } catch (_) {
       _ready = false;
