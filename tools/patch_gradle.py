@@ -56,3 +56,24 @@ if signing:
         print("release signing added")
     else:
         print("WARNING: build.gradle.kts not found, signing skipped")
+
+# ---- force a modern compileSdk on every plugin module (geocoding_android etc. ship with 33)
+for f, kts in (("android/build.gradle.kts", True), ("android/build.gradle", False)):
+    s = read(f)
+    if s is None:
+        continue
+    if kts:
+        block = ("subprojects {" + NL +
+                 "    afterEvaluate {" + NL +
+                 '        val ext = extensions.findByName("android")' + NL +
+                 "        if (ext is com.android.build.gradle.BaseExtension) {" + NL +
+                 "            ext.compileSdkVersion(35)" + NL +
+                 "        }" + NL + "    }" + NL + "}" + NL + NL)
+    else:
+        block = ("subprojects {" + NL +
+                 "    afterEvaluate { p ->" + NL +
+                 "        if (p.hasProperty('android')) { p.android.compileSdkVersion 35 }" + NL +
+                 "    }" + NL + "}" + NL + NL)
+    write(f, block + s)
+    print("compileSdk override added to", f)
+    break
