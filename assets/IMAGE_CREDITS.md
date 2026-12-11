@@ -37,3 +37,4 @@ Replaced after a copyright review (all free to reuse with credit):
 - `p14.jpg`: Glass of sugarcane juice.jpg by Fgnievinski (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Glass_of_sugarcane_juice.jpg
 - `p16.jpg`: Homemade Paneer cottage cheese cut into cubes.JPG by Nithyasrm (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Homemade_Paneer_cottage_cheese_cut_into_cubes.JPG
 - `cat_dairy.jpg`: Milk Splash created with a Cherry.jpg by Tim Fields from England (CC BY 2.0) https://commons.wikimedia.org/wiki/File:Milk_Splash_created_with_a_Cherry.jpg
+- `p15.jpg`: 2014-02-10-Aftenmælk (12622321964).jpg by Ole Palnatoke Andersen (CC BY-SA 2.0) https://commons.wikimedia.org/wiki/File:2014-02-10-Aftenm%C3%A6lk_(12622321964).jpg

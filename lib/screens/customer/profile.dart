@@ -204,6 +204,7 @@ class ImageCreditsScreen extends StatelessWidget {
     ('Rice', 'Basmati Rice India, raw.jpg', 'cookbookman17', 'CC BY 2.0'),
     ('Sugarcane juice', 'Glass of sugarcane juice.jpg', 'Fgnievinski', 'CC BY-SA 4.0'),
     ('Paneer', 'Homemade Paneer cottage cheese cut into cubes.JPG', 'Nithyasrm', 'CC BY-SA 4.0'),
+    ('Milk', 'Aftenmælk (2014-02-10)', 'Ole Palnatoke Andersen', 'CC BY-SA 2.0'),
     ('Dairy', 'Milk Splash created with a Cherry.jpg', 'Tim Fields', 'CC BY 2.0'),
     ('Toor dal', 'Pigeon Pea (Toor Dal).jpg', 'Ajay Suresh', 'CC BY 2.0'),
     ('Tomato', 'Tomato je.jpg', 'Softeis', 'CC BY-SA 3.0'),
