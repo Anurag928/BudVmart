@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -36,6 +37,7 @@ class _ConnectivityGateState extends State<ConnectivityGate> {
     if (checking) return;
     if (!silent && mounted) setState(() => checking = true);
     bool ok;
+    if (kIsWeb) { if (mounted) setState(() { online = true; checking = false; }); return; }
     try {
       final r = await InternetAddress.lookup('google.com').timeout(const Duration(seconds: 5));
       ok = r.isNotEmpty && r.first.rawAddress.isNotEmpty;

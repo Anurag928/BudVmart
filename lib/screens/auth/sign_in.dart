@@ -77,12 +77,11 @@ class _SignInScreenState extends State<SignInScreen> {
           Container(
             width: double.infinity,
             padding: EdgeInsets.fromLTRB(24, MediaQuery.of(context).padding.top + 28, 24, 56),
-            decoration: const BoxDecoration(
-              image: DecorationImage(image: AssetImage('assets/img/hero.jpg'), fit: BoxFit.cover),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(44)),
-            ),
-            foregroundDecoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [C.leaf950.withOpacity(.55), C.leaf900.withOpacity(.9)]),
+            decoration: BoxDecoration(
+              image: DecorationImage(
+                image: const AssetImage('assets/img/hero.jpg'), fit: BoxFit.cover,
+                colorFilter: ColorFilter.mode(C.leaf950.withOpacity(.68), BlendMode.srcOver), // darken behind the text, not over it
+              ),
               borderRadius: const BorderRadius.vertical(bottom: Radius.circular(44)),
             ),
             child: Stack(children: [
