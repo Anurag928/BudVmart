@@ -67,12 +67,12 @@ for f, kts in (("android/build.gradle.kts", True), ("android/build.gradle", Fals
                  "    afterEvaluate {" + NL +
                  '        val ext = extensions.findByName("android")' + NL +
                  "        if (ext is com.android.build.gradle.BaseExtension) {" + NL +
-                 "            ext.compileSdkVersion(35)" + NL +
+                 "            ext.compileSdkVersion(36)" + NL +
                  "        }" + NL + "    }" + NL + "}" + NL + NL)
     else:
         block = ("subprojects {" + NL +
                  "    afterEvaluate { p ->" + NL +
-                 "        if (p.hasProperty('android')) { p.android.compileSdkVersion 35 }" + NL +
+                 "        if (p.hasProperty('android')) { p.android.compileSdkVersion 36 }" + NL +
                  "    }" + NL + "}" + NL + NL)
     write(f, block + s)
     print("compileSdk override added to", f)
