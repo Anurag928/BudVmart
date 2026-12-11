@@ -179,8 +179,8 @@ class SectionTitle extends StatelessWidget {
 
 class Field extends StatelessWidget {
   final String label; final TextEditingController? ctrl; final String? hint, prefix; final TextInputType? type;
-  final bool obscure; final int lines; final ValueChanged<String>? onChanged; final int? maxLen;
-  const Field(this.label, {super.key, this.ctrl, this.hint, this.prefix, this.type, this.obscure = false, this.lines = 1, this.onChanged, this.maxLen});
+  final bool obscure; final int lines; final ValueChanged<String>? onChanged; final int? maxLen; final IconData? icon;
+  const Field(this.label, {super.key, this.ctrl, this.hint, this.prefix, this.type, this.obscure = false, this.lines = 1, this.onChanged, this.maxLen, this.icon});
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -192,7 +192,8 @@ class Field extends StatelessWidget {
           TextField(
             controller: ctrl, keyboardType: type, obscureText: obscure, maxLines: lines, onChanged: onChanged, maxLength: maxLen,
             style: body(14.5, w: FontWeight.w600),
-            decoration: InputDecoration(hintText: hint, prefixText: prefix, counterText: '', prefixStyle: body(14.5, w: FontWeight.w700)),
+            decoration: InputDecoration(hintText: hint, prefixText: prefix, counterText: '', prefixStyle: body(14.5, w: FontWeight.w700),
+                prefixIcon: icon == null ? null : Icon(icon, size: 20, color: C.leaf600)),
           ),
         ]),
       );

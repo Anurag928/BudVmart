@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
@@ -32,10 +33,10 @@ class C {
 }
 
 TextStyle display(double size, {FontWeight w = FontWeight.w600, Color color = C.ink}) =>
-    GoogleFonts.fraunces(fontSize: size, fontWeight: w, color: color, height: 1.1, letterSpacing: -0.4);
+    GoogleFonts.sora(fontSize: size, fontWeight: w == FontWeight.w600 ? FontWeight.w700 : w, color: color, height: 1.15, letterSpacing: -size * 0.025);
 
 TextStyle body(double size, {FontWeight w = FontWeight.w500, Color color = C.ink}) =>
-    GoogleFonts.plusJakartaSans(fontSize: size, fontWeight: w, color: color, height: 1.35);
+    GoogleFonts.manrope(fontSize: size, fontWeight: w, color: color, height: 1.4);
 
 final _inr = NumberFormat.decimalPattern('en_IN');
 String inr(num n) => '₹${_inr.format(n.round())}';
@@ -50,9 +51,13 @@ ThemeData buildTheme() {
     useMaterial3: true,
     colorScheme: ColorScheme.fromSeed(seedColor: C.leaf600, primary: C.leaf600, surface: C.cream),
     scaffoldBackgroundColor: C.cream,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: ZoomPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    }),
   );
   return base.copyWith(
-    textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(bodyColor: C.ink, displayColor: C.ink),
+    textTheme: GoogleFonts.manropeTextTheme(base.textTheme).apply(bodyColor: C.ink, displayColor: C.ink),
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent, elevation: 0, scrolledUnderElevation: 0, centerTitle: false,
       titleTextStyle: display(22), foregroundColor: C.ink,

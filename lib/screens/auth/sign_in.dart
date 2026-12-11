@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
-import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../services/firebase_service.dart';
@@ -44,7 +43,7 @@ class _SignInScreenState extends State<SignInScreen> {
           if (!otpSent) {
             if (FirebaseService.enabled) await FirebaseService.sendOtp(phone);
             setState(() => otpSent = true);
-            if (mounted) toast(context, FirebaseService.enabled ? 'OTP sent via SMS' : 'Demo mode · use OTP ${Config.demoOtp}');
+            if (mounted) toast(context, FirebaseService.enabled ? 'OTP sent via SMS' : 'OTP sent');
           } else {
             err = await s.signInCustomer(phone, secret.text, name: name.text);
           }
@@ -67,9 +66,9 @@ class _SignInScreenState extends State<SignInScreen> {
       Text('The owner must approve your request before you can use the app.', style: body(12.5, color: C.soft)),
       const SizedBox(height: 12),
       Field('Full name', ctrl: name, hint: 'Ravi Kumar'),
-      Field('Mobile number', ctrl: phone, type: TextInputType.phone, maxLen: 10, prefix: '+91  ', hint: '98450 11223'),
+      Field('Mobile number', ctrl: phone, type: TextInputType.phone, maxLen: 10, prefix: '+91  ', hint: '98XXX XXXXX'),
       Field('Create a 4-digit PIN', ctrl: pin, type: TextInputType.number, maxLen: 4),
-      if (rider) Field('Vehicle', ctrl: veh, hint: 'Bike · KA 05 AB 1234'),
+      if (rider) Field('Vehicle', ctrl: veh, hint: 'Bike · vehicle number'),
       GButton('Send request', icon: Icons.send_rounded, onTap: () async {
         final ph = phone.text.replaceAll(' ', '');
         if (name.text.trim().isEmpty || ph.length != 10 || pin.text.length != 4) {
@@ -93,10 +92,10 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   ({String title, String sub, String label, IconData icon, TextInputType type, String hint, String secretLabel, String cta, bool phone}) get cfg => switch (role) {
-        'owner' => (title: 'Owner control', sub: 'Store, pricing, analytics & staff', label: 'Owner email', icon: Icons.admin_panel_settings_rounded, type: TextInputType.emailAddress, hint: 'owner@budvmart.in', secretLabel: 'Password', cta: 'Sign in as Owner', phone: false),
-        'staff' => (title: 'Staff operations', sub: 'Assigned orders, stock & product updates', label: 'Employee ID', icon: Icons.badge_rounded, type: TextInputType.text, hint: 'BM-STF-04', secretLabel: 'PIN', cta: 'Sign in as Staff', phone: false),
-        'delivery' => (title: 'Delivery partner', sub: 'Routes, pickups & deliveries', label: 'Partner mobile', icon: Icons.two_wheeler_rounded, type: TextInputType.phone, hint: '98450 11223', secretLabel: 'Partner PIN', cta: 'Start delivery shift', phone: true),
-        _ => (title: 'Welcome back', sub: 'Sign in with your mobile number to shop', label: 'Mobile number', icon: Icons.call_rounded, type: TextInputType.phone, hint: '98765 43210', secretLabel: '6-digit OTP', cta: otpSent ? 'Verify & continue' : 'Send OTP', phone: true),
+        'owner' => (title: 'Owner control', sub: 'Store, pricing, analytics & staff', label: 'Owner email', icon: Icons.admin_panel_settings_rounded, type: TextInputType.emailAddress, hint: 'you@example.com', secretLabel: 'Password', cta: 'Sign in as Owner', phone: false),
+        'staff' => (title: 'Staff operations', sub: 'Assigned orders, stock & product updates', label: 'Employee ID', icon: Icons.badge_rounded, type: TextInputType.text, hint: 'BM-STF-0000', secretLabel: 'PIN', cta: 'Sign in as Staff', phone: false),
+        'delivery' => (title: 'Delivery partner', sub: 'Routes, pickups & deliveries', label: 'Partner mobile', icon: Icons.two_wheeler_rounded, type: TextInputType.phone, hint: '98XXX XXXXX', secretLabel: 'Partner PIN', cta: 'Start delivery shift', phone: true),
+        _ => (title: 'Welcome back', sub: 'Sign in with your mobile number to shop', label: 'Mobile number', icon: Icons.call_rounded, type: TextInputType.phone, hint: '98XXX XXXXX', secretLabel: '6-digit OTP', cta: otpSent ? 'Verify & continue' : 'Send OTP', phone: true),
       };
 
   @override
@@ -109,21 +108,41 @@ class _SignInScreenState extends State<SignInScreen> {
         child: Column(children: [
           Container(
             width: double.infinity,
-            padding: EdgeInsets.fromLTRB(24, MediaQuery.of(context).padding.top + 28, 24, 56),
+            padding: EdgeInsets.fromLTRB(24, MediaQuery.of(context).padding.top + 34, 24, 64),
             decoration: BoxDecoration(
               image: DecorationImage(
                 image: const AssetImage('assets/img/hero.jpg'), fit: BoxFit.cover,
-                colorFilter: ColorFilter.mode(C.leaf950.withOpacity(.68), BlendMode.srcOver), // darken behind the text, not over it
+                colorFilter: ColorFilter.mode(C.leaf950.withOpacity(.72), BlendMode.srcOver), // darken behind the text, not over it
               ),
               borderRadius: const BorderRadius.vertical(bottom: Radius.circular(44)),
             ),
-            child: Stack(children: [
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const SizedBox(height: 40),
-                Text('BudvMart', style: display(42, color: Colors.white)).animate().fadeIn(delay: 150.ms).slideX(begin: -.1),
-                const SizedBox(height: 6),
-                Text('Picked this morning. Groceries, fruits,\nvegetables and flowers in one app.', style: body(14, color: Colors.white70))
-                    .animate().fadeIn(delay: 300.ms),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 62, height: 62,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.leaf300, C.leaf600]),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [BoxShadow(color: C.leaf400.withOpacity(.55), blurRadius: 30, spreadRadius: -4)],
+                ),
+                child: const Icon(Icons.eco_rounded, color: Colors.white, size: 32),
+              )
+                  .animate().scale(begin: const Offset(.4, .4), duration: 600.ms, curve: Curves.elasticOut).fadeIn(duration: 300.ms)
+                  .then().animate(onPlay: (c) => c.repeat(reverse: true)).moveY(begin: 0, end: -6, duration: 2200.ms, curve: Curves.easeInOut),
+              const SizedBox(height: 26),
+              Text('Welcome to', style: body(14, w: FontWeight.w700, color: C.leaf200)).animate().fadeIn(delay: 200.ms).slideX(begin: -.1),
+              Text('BudvMart', style: display(44, color: Colors.white)).animate().fadeIn(delay: 300.ms).slideX(begin: -.12, curve: Curves.easeOutCubic),
+              const SizedBox(height: 8),
+              Text('Picked this morning. Groceries, fruits,\nvegetables and flowers in one app.', style: body(14, color: Colors.white70))
+                  .animate().fadeIn(delay: 450.ms),
+              const SizedBox(height: 18),
+              Row(children: [
+                for (final (i, t) in const ['Farm fresh', 'Fast delivery', 'Local shop'].indexed)
+                  Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(color: Colors.white.withOpacity(.14), borderRadius: BorderRadius.circular(99), border: Border.all(color: Colors.white24)),
+                    child: Text(t, style: body(11.5, w: FontWeight.w700, color: Colors.white)),
+                  ).animate().fadeIn(delay: (600 + i * 120).ms).slideY(begin: .5, curve: Curves.easeOutBack),
               ]),
             ]),
           ),
@@ -147,9 +166,10 @@ class _SignInScreenState extends State<SignInScreen> {
                           Text(c.sub, style: body(13, color: C.soft)),
                           const SizedBox(height: 20),
                           if (role == 'customer' && otpSent) Field('Your name (optional)', ctrl: name, hint: 'Priya'),
-                          Field(c.label, ctrl: id, type: c.type, hint: c.hint, prefix: c.phone ? '+91  ' : null, obscure: false),
+                          Field(c.label, ctrl: id, type: c.type, hint: c.hint, prefix: c.phone ? '+91  ' : null, obscure: false, icon: c.phone ? null : c.icon),
                           if (needsSecret)
-                            Field(c.secretLabel, ctrl: secret, hint: role == 'customer' ? '123456' : 'Enter ${c.secretLabel.toLowerCase()}',
+                            Field(c.secretLabel, ctrl: secret, hint: role == 'customer' ? '6-digit code' : 'Enter ${c.secretLabel.toLowerCase()}',
+                                icon: role == 'owner' ? Icons.lock_rounded : Icons.password_rounded,
                                 type: role == 'owner' || role == 'customer' && !otpSent ? TextInputType.text : TextInputType.number,
                                 obscure: role != 'customer'),
                         ]),
@@ -183,18 +203,6 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                 ).animate().fadeIn(delay: 200.ms, duration: 500.ms).slideY(begin: .08),
                 const SizedBox(height: 16),
-                if (!FirebaseService.enabled)
-                  Panel(
-                    color: C.marigold.withOpacity(.16),
-                    padding: const EdgeInsets.all(14),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [const Icon(Icons.science_rounded, size: 16, color: Color(0xFF8A5A00)), const SizedBox(width: 6),
-                        Text('DEMO MODE · Firebase not connected', style: body(11.5, w: FontWeight.w800, color: const Color(0xFF8A5A00)))]),
-                      const SizedBox(height: 8),
-                      Text('Customer: any 10-digit number · OTP ${Config.demoOtp}\nOwner: ${Config.demoOwnerEmail} / ${Config.demoOwnerPassword}\nStaff: BM-STF-04 / 4444   (or BM-STF-01 / 1111)\nDelivery: 9845011223 / 1234',
-                          style: body(12, color: const Color(0xFF6B4700))),
-                    ]),
-                  ).animate().fadeIn(delay: 500.ms),
                 const SizedBox(height: 24),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   const Icon(Icons.verified_user_rounded, size: 14, color: C.mute), const SizedBox(width: 6),
@@ -209,29 +217,43 @@ class _SignInScreenState extends State<SignInScreen> {
     );
   }
 
-  Widget _roleBar() => Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: C.leaf50, borderRadius: BorderRadius.circular(18)),
-        child: Row(children: [
-          for (final r in roles)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => pick(r.$1),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: role == r.$1 ? C.leaf600 : Colors.transparent, borderRadius: BorderRadius.circular(14),
-                    boxShadow: role == r.$1 ? [BoxShadow(color: C.leaf600.withOpacity(.35), blurRadius: 14, offset: const Offset(0, 6), spreadRadius: -4)] : null,
-                  ),
-                  child: Column(children: [
-                    Icon(r.$3, size: 20, color: role == r.$1 ? Colors.white : C.soft),
-                    const SizedBox(height: 3),
-                    Text(r.$2, style: body(11, w: FontWeight.w800, color: role == r.$1 ? Colors.white : C.soft)),
-                  ]),
+  Widget _roleBar() {
+    final idx = roles.indexWhere((r) => r.$1 == role).clamp(0, roles.length - 1);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: C.leaf50, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.leaf900.withOpacity(.05))),
+      child: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth / roles.length;
+        return SizedBox(
+          height: 58,
+          child: Stack(children: [
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 380), curve: Curves.easeOutBack,
+              left: idx * w, width: w, top: 0, bottom: 0,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: C.brand, borderRadius: BorderRadius.circular(14),
+                  boxShadow: [BoxShadow(color: C.leaf600.withOpacity(.4), blurRadius: 16, offset: const Offset(0, 6), spreadRadius: -4)],
                 ),
               ),
             ),
-        ]),
-      );
+            Row(children: [
+              for (final r in roles)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => pick(r.$1),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      AnimatedScale(scale: role == r.$1 ? 1.12 : 1, duration: const Duration(milliseconds: 260), child: Icon(r.$3, size: 20, color: role == r.$1 ? Colors.white : C.soft)),
+                      const SizedBox(height: 3),
+                      Text(r.$2, style: body(11, w: FontWeight.w800, color: role == r.$1 ? Colors.white : C.soft)),
+                    ]),
+                  ),
+                ),
+            ]),
+          ]),
+        );
+      }),
+    );
+  }
 }

@@ -65,9 +65,21 @@ class Splash extends StatelessWidget {
           Container(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [C.leaf950.withOpacity(.7), C.leaf950.withOpacity(.92)]))),
           Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('BudvMart', style: display(46, color: Colors.white)).animate().fadeIn(delay: 150.ms).slideY(begin: .3),
+              Container(
+                width: 74, height: 74,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.leaf300, C.leaf600]),
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [BoxShadow(color: C.leaf400.withOpacity(.6), blurRadius: 40, spreadRadius: -4)],
+                ),
+                child: const Icon(Icons.eco_rounded, color: Colors.white, size: 38),
+              ).animate().scale(begin: const Offset(.3, .3), duration: 700.ms, curve: Curves.elasticOut).fadeIn(duration: 300.ms),
+              const SizedBox(height: 18),
+              Text('BudvMart', style: display(46, color: Colors.white)).animate().fadeIn(delay: 250.ms).slideY(begin: .3),
               const SizedBox(height: 6),
-              Text('Fresh market · direct to door', style: body(13.5, color: Colors.white70)).animate().fadeIn(delay: 450.ms),
+              Text('Fresh market · direct to door', style: body(13.5, color: Colors.white70)).animate().fadeIn(delay: 550.ms),
+              const SizedBox(height: 28),
+              const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: C.leaf300)).animate().fadeIn(delay: 900.ms),
             ]),
           ),
         ]),
