@@ -280,7 +280,7 @@ class ActiveDelivery extends StatelessWidget {
         ]),
         const SizedBox(height: 14),
         Row(children: [
-          Expanded(child: SoftButton('Call', icon: Icons.call_rounded, onTap: () => launchUrl(Uri.parse('tel:${o.customerPhone}')))),
+          Expanded(child: SoftButton('Call', icon: Icons.call_rounded, onTap: () => launchUrl(Uri.parse('tel:${o.contact.isNotEmpty ? o.contact : o.customerPhone}')))),
           const SizedBox(width: 10),
           Expanded(child: SoftButton('Navigate', icon: Icons.navigation_rounded, onTap: () => launchUrl(
               Uri.parse(o.address.lat != null && o.address.lng != null

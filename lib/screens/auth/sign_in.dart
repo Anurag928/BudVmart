@@ -128,6 +128,19 @@ class _SignInScreenState extends State<SignInScreen> {
                           child: Text(error!, style: body(13, w: FontWeight.w700, color: C.petal)),
                         ).animate().shake(hz: 4, duration: 400.ms),
                       GButton(c.cta, onTap: submit, loading: busy, icon: Icons.arrow_forward_rounded),
+                      if (role == 'customer' && FirebaseService.enabled && !otpSent) ...[
+                        const SizedBox(height: 14),
+                        Row(children: [
+                          const Expanded(child: Divider()), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('or', style: body(12, color: C.mute))), const Expanded(child: Divider()),
+                        ]),
+                        const SizedBox(height: 14),
+                        SoftButton('Continue with Google', icon: Icons.account_circle_rounded, onTap: busy ? null : () async {
+                          final s = context.read<AppState>();
+                          setState(() { busy = true; error = null; });
+                          final err = await s.signInGoogle();
+                          if (mounted) setState(() { busy = false; error = err == 'Sign-in cancelled' ? null : err; });
+                        }),
+                      ],
                     ]),
                   ),
                 ).animate().fadeIn(delay: 200.ms, duration: 500.ms).slideY(begin: .08),

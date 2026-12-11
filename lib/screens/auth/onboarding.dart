@@ -18,7 +18,8 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   late final AppState s = context.read<AppState>();
   late final name = TextEditingController(text: s.customerName == 'Guest' ? '' : s.customerName);
-  final line1 = TextEditingController(), area = TextEditingController(), pin = TextEditingController();
+  final line1 = TextEditingController(), area = TextEditingController(), pin = TextEditingController(), phone = TextEditingController();
+  late final bool needsPhone = (s.session?.phone ?? '').isEmpty;
   double? lat, lng;
   double km = 3;
   bool locating = false;
@@ -64,6 +65,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void finish() {
     if (name.text.trim().isEmpty) { toast(context, 'Please tell us your name', error: true); return; }
+    final ph = phone.text.replaceAll(' ', '');
+    if (needsPhone) {
+      if (ph.length != 10) { toast(context, 'Enter your 10-digit mobile number so riders can call you', error: true); return; }
+      s.setContactPhone(ph);
+    }
     s.setAddress(
       Address(label: 'Home', line1: line1.text.trim(), area: area.text.trim().isEmpty ? 'Your area' : area.text.trim(),
           pincode: pin.text.trim(), distanceKm: km, lat: lat, lng: lng),
@@ -104,6 +110,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Text('1 · Your name', style: body(15, w: FontWeight.w900)),
                   const SizedBox(height: 10),
                   Field('Full name', ctrl: name, hint: 'Priya Sharma'),
+                  if (needsPhone) Field('Mobile number', ctrl: phone, type: TextInputType.phone, prefix: '+91  ', maxLen: 10, hint: '98765 43210'),
                   const SizedBox(height: 4),
                   Text('2 · Your location', style: body(15, w: FontWeight.w900)),
                   const SizedBox(height: 4),

@@ -22,7 +22,7 @@ class ProfileScreen extends StatelessWidget {
                 child: Text(name.isEmpty ? 'G' : name[0].toUpperCase(), style: display(30, color: Colors.white))),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: display(24, color: Colors.white)), Text('+91 ${s.session?.phone ?? ''}', style: body(13, color: Colors.white70)),
+              Text(name, style: display(24, color: Colors.white)), Text((s.session?.phone ?? '').isEmpty ? 'Signed in with Google' : '+91 ${s.session!.phone}', style: body(13, color: Colors.white70)),
             ])),
           ]),
         ).rise(0),

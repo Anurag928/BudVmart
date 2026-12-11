@@ -178,6 +178,26 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// Google sign-in (Firebase). A first-time Google user then goes through onboarding.
+  Future<String?> signInGoogle() async {
+    try {
+      final u = await FirebaseService.googleSignIn();
+      if (u == null) return 'Sign-in cancelled';
+      if (u.name.isNotEmpty && customerName == 'Guest') customerName = u.name;
+      _signedIn(Session('customer', u.uid, customerName, null));
+      return null;
+    } catch (e) {
+      return 'Google sign-in failed: $e';
+    }
+  }
+
+  /// Saves the mobile number a Google user gives, so riders can call them.
+  void setContactPhone(String phone) {
+    if (session == null) return;
+    session!.phone = phone;
+    _changed();
+  }
+
   Future<String?> signInOwner(String email, String password) async {
     try {
       if (FirebaseService.enabled) {
@@ -372,7 +392,7 @@ class AppState extends ChangeNotifier {
       items: t.lines.map((l) => OrderItem(productId: l.product.id, name: l.product.name, emoji: l.product.emoji,
           image: l.product.image, tier: l.tier.label, qty: l.tier.qty, price: l.tier.price, count: l.line.count)).toList(),
       address: Address.fromMap(address.toMap()), subtotal: t.subtotal, deliveryFee: t.deliveryFee, discount: t.discount,
-      total: t.total, payMethod: payMethod, payStatus: payStatus, slot: slot, paymentId: paymentId,
+      total: t.total, contact: session?.phone ?? '', payMethod: payMethod, payStatus: payStatus, slot: slot, paymentId: paymentId,
       timeline: [TimelineEntry(OS.placed, now)], createdAt: now,
     );
     for (final i in order.items) {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 /// Wraps Firebase. If google-services.json is missing, [enabled] stays false and the
 /// app runs fully in demo mode (local storage) so every screen can still be tested.
@@ -67,7 +68,19 @@ class FirebaseService {
     await FirebaseAuth.instance.signInWithCredential(cred);
   }
 
+  /// Google sign-in. Returns null when the user closes the account picker.
+  static Future<({String uid, String name, String email})?> googleSignIn() async {
+    final g = await GoogleSignIn().signIn();
+    if (g == null) return null;
+    final a = await g.authentication;
+    final cred = GoogleAuthProvider.credential(accessToken: a.accessToken, idToken: a.idToken);
+    final u = (await FirebaseAuth.instance.signInWithCredential(cred)).user!;
+    return (uid: u.uid, name: u.displayName ?? '', email: u.email ?? '');
+  }
+
   static Future<void> signOut() async {
-    if (enabled) await FirebaseAuth.instance.signOut();
+    if (!enabled) return;
+    try { await GoogleSignIn().signOut(); } catch (_) {}
+    await FirebaseAuth.instance.signOut();
   }
 }

@@ -101,12 +101,12 @@ class Order {
   int subtotal, deliveryFee, discount, total, createdAt;
   List<TimelineEntry> timeline;
   List<String> declinedBy;
-  double? riderLat, riderLng; int riderAt;
+  double? riderLat, riderLng; int riderAt; String contact;
   Order({required this.id, required this.customerPhone, required this.customerName, required this.items,
       required this.address, required this.subtotal, required this.deliveryFee, required this.discount,
       required this.total, this.status = OS.placed, this.payMethod = 'cod', this.payStatus = 'pending',
       this.slot = 'Now · 45 min', this.paymentId, this.partnerId, this.handledBy, required this.timeline, required this.createdAt,
-      List<String>? declinedBy, this.riderLat, this.riderLng, this.riderAt = 0}) : declinedBy = declinedBy ?? [];
+      List<String>? declinedBy, this.riderLat, this.riderLng, this.riderAt = 0, this.contact = ''}) : declinedBy = declinedBy ?? [];
 
   int at(String s) => timeline.where((t) => t.status == s).map((t) => t.at).firstOrNull ?? 0;
   bool get active => status != OS.delivered && status != OS.cancelled;
@@ -119,7 +119,7 @@ class Order {
         if (handledBy != null) 'handledBy': handledBy, 'items': items.map((e) => e.toMap()).toList(),
         'address': address.toMap(), 'subtotal': subtotal, 'deliveryFee': deliveryFee, 'discount': discount,
         'total': total, 'timeline': timeline.map((e) => e.toMap()).toList(), 'createdAt': createdAt,
-        'declinedBy': declinedBy, if (riderLat != null) 'riderLat': riderLat, if (riderLng != null) 'riderLng': riderLng, 'riderAt': riderAt,
+        'declinedBy': declinedBy, 'contact': contact, if (riderLat != null) 'riderLat': riderLat, if (riderLng != null) 'riderLng': riderLng, 'riderAt': riderAt,
       };
   factory Order.fromMap(Map m) => Order(
         id: m['id'], customerPhone: m['customerPhone'] ?? '', customerName: m['customerName'] ?? 'Customer',
@@ -131,7 +131,7 @@ class Order {
         timeline: ((m['timeline'] ?? []) as List).map((e) => TimelineEntry.fromMap(e)).toList(),
         createdAt: _n(m['createdAt'], 0), declinedBy: ((m['declinedBy'] ?? []) as List).cast<String>(),
         riderLat: m['riderLat'] == null ? null : _n(m['riderLat'], 0.0), riderLng: m['riderLng'] == null ? null : _n(m['riderLng'], 0.0),
-        riderAt: _n(m['riderAt'], 0),
+        riderAt: _n(m['riderAt'], 0), contact: m['contact'] ?? '',
       );
 }
 

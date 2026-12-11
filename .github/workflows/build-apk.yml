@@ -66,6 +66,21 @@ jobs:
                   break
           PY
 
+      - name: Firebase config and signing key (only when the secrets exist)
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.KEYSTORE_PASSWORD }}
+          KP: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$GSJ" ]; then echo "$GSJ" | base64 -d > android/app/google-services.json; echo "Firebase config added"; fi
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > android/app/release.jks
+            printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=budvmart\nkeyPassword=%s\n' "$KSP" "$KP" > android/key.properties
+            echo "Signing key added"
+          fi
+          python3 tools/patch_gradle.py
+
       - run: rm -rf test
 
       - run: flutter pub get

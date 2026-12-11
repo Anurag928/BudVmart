@@ -175,7 +175,7 @@ class OrderSheet extends StatelessWidget {
           Text(o.customerName, style: body(14, w: FontWeight.w800)), Text(o.address.full, style: body(12.5, color: C.soft)),
           Text('${o.address.distanceKm.toStringAsFixed(1)} km · ${o.payMethod == 'cod' ? 'Collect ${inr(o.total)}' : 'Paid online'}', style: body(12, color: C.mute)),
         ])),
-        Press(onTap: () => launchUrl(Uri.parse('tel:${o.customerPhone}')), child: Container(padding: const EdgeInsets.all(11), decoration: const BoxDecoration(gradient: C.brand, shape: BoxShape.circle), child: const Icon(Icons.call_rounded, color: Colors.white, size: 19))),
+        Press(onTap: () => launchUrl(Uri.parse('tel:${o.contact.isNotEmpty ? o.contact : o.customerPhone}')), child: Container(padding: const EdgeInsets.all(11), decoration: const BoxDecoration(gradient: C.brand, shape: BoxShape.circle), child: const Icon(Icons.call_rounded, color: Colors.white, size: 19))),
       ])),
       const SizedBox(height: 12),
       _RiderStatus(o),
