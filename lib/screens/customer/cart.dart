@@ -15,7 +15,7 @@ class CartScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: t.lines.isEmpty
-            ? EmptyState('🧺', 'Your basket is empty', hint: 'Add something fresh and it will show up here.',
+            ? EmptyState('', 'Your basket is empty', image: 'assets/img/hero.jpg', hint: 'Add something fresh and it will show up here.',
                 action: GButton('Start shopping', expand: false, icon: Icons.storefront_rounded, onTap: () => shellTab.value = 0))
             : Column(children: [
                 Padding(

@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../models/models.dart';
+import '../../services/location_service.dart';
 import '../../widgets/common.dart';
 import '../../widgets/notifications_screen.dart';
 import '../../widgets/role_shell.dart';
@@ -13,14 +16,66 @@ class DeliveryShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.read<AppState>();
-    return RoleShell(tabs: [
+    return _TrackerHost(child: RoleShell(tabs: [
       NavTab('Dashboard', Icons.dashboard_outlined, Icons.dashboard_rounded, () => const DeliveryDashboard(),
-          badge: () => _mine(s).where((o) => o.active).length),
+          badge: () => s.requestsFor(s.session?.id ?? '').length + _mine(s).where((o) => o.active).length),
       NavTab('Active', Icons.navigation_outlined, Icons.navigation_rounded, () => const ActiveDelivery()),
       NavTab('History', Icons.history_rounded, Icons.history_toggle_off_rounded, () => const DeliveryHistory()),
       NavTab('Profile', Icons.person_outline_rounded, Icons.person_rounded, () => const DeliveryProfile()),
-    ]);
+    ]));
   }
+}
+
+/// While the rider has an order out for delivery, streams the phone's GPS position into the order
+/// so the store (and the customer) can see where the rider is. Stops by itself after delivery.
+class _TrackerHost extends StatefulWidget {
+  final Widget child;
+  const _TrackerHost({required this.child});
+  @override
+  State<_TrackerHost> createState() => _TrackerHostState();
+}
+
+class _TrackerHostState extends State<_TrackerHost> {
+  StreamSubscription<Position>? sub;
+  bool starting = false;
+  late AppState st;
+
+  @override
+  void dispose() { sub?.cancel(); super.dispose(); }
+
+  Future<void> _sync() async {
+    final out = _mine(st).where((o) => o.status == OS.out).toList();
+    if (out.isEmpty) { await sub?.cancel(); sub = null; return; }
+    if (sub != null || starting) return;
+    starting = true;
+    final err = await LocationService.ensure();
+    starting = false;
+    if (err != null || !mounted) return;
+    final first = await LocationService.current();
+    if (first != null) _push(first);
+    sub = LocationService.stream().listen(_push);
+  }
+
+  void _push(Position p) {
+    for (final o in _mine(st).where((o) => o.status == OS.out)) { st.updateRiderLocation(o.id, p.latitude, p.longitude); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    st = context.watch<AppState>();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _sync(); });
+    return widget.child;
+  }
+}
+
+/// Explains why location is needed, then asks for the permission. Returns true when granted.
+Future<bool> askLocation(BuildContext context) async {
+  final err = await LocationService.ensure();
+  if (err == null) return true;
+  if (!context.mounted) return false;
+  toast(context, err, error: true);
+  if (err.contains('blocked')) await LocationService.openSettings();
+  return false;
 }
 
 List<Order> _mine(AppState s) => s.orders.where((o) => o.partnerId == s.session?.id).toList();
@@ -39,12 +94,13 @@ class DeliveryDashboard extends StatelessWidget {
     final active = mine.where((o) => o.active).toList();
     final doneToday = mine.where((o) => o.status == OS.delivered && _sameDay(o.at(OS.delivered))).toList();
     final earn = doneToday.length * s.settings.partnerPayout;
+    final requests = s.requestsFor(s.session?.id ?? '');
     return Scaffold(
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 24), children: [
           Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Delivery partner', style: body(12.5, color: C.soft)), Text('Hi, ${s.session?.name.split(' ').first ?? ''} 🛵', style: display(28)),
+              Text('Delivery partner', style: body(12.5, color: C.soft)), Text('Hi, ${s.session?.name.split(' ').first ?? ''}', style: display(28)),
             ])),
             Press(
               onTap: () => go(context, const NotificationsScreen()),
@@ -64,9 +120,13 @@ class DeliveryDashboard extends StatelessWidget {
               ]),
             ]),
           ).rise(1),
+          if (requests.isNotEmpty) ...[
+            SectionTitle('New delivery requests', trailing: Pill('${requests.length}', bg: C.petal.withOpacity(.14), fg: C.petal, icon: Icons.notifications_active_rounded)),
+            for (var i = 0; i < requests.length; i++) Padding(padding: const EdgeInsets.only(bottom: 14), child: RequestCard(requests[i], i)),
+          ],
           SectionTitle('Assigned to you', trailing: Pill('${active.length}', icon: Icons.two_wheeler_rounded)),
           if (active.isEmpty)
-            const EmptyState('☕', 'No deliveries right now', hint: 'New assignments from the store will show up here.')
+            EmptyState('', 'No deliveries right now', image: 'assets/img/delivery.jpg', hint: requests.isEmpty ? 'When the store packs an order, a request pops up here and you can accept or decline.' : 'Accept a request above to start.')
           else
             for (var i = 0; i < active.length; i++)
               Padding(padding: const EdgeInsets.only(bottom: 12), child: _deliveryCard(context, s, active[i], i)),
@@ -98,6 +158,82 @@ Widget _deliveryCard(BuildContext context, AppState s, Order o, int i) {
   ).rise(i);
 }
 
+// ============================================================ delivery request (accept / decline)
+class RequestCard extends StatefulWidget {
+  final Order o; final int index;
+  const RequestCard(this.o, this.index, {super.key});
+  @override
+  State<RequestCard> createState() => _RequestCardState();
+}
+
+class _RequestCardState extends State<RequestCard> {
+  bool busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppState>();
+    final o = widget.o;
+    final pid = s.session?.id ?? '';
+    final eta = (o.address.distanceKm * 4 + 5).round();
+    return Panel(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // photo strip of the items to be picked up
+        SizedBox(
+          height: 96,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            child: Row(children: [
+              for (final it in o.items.take(4)) Expanded(child: SizedBox.expand(child: AppImage(s.imageOf(it)))),
+            ]),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Text('#${o.id}', style: body(16, w: FontWeight.w900)), const SizedBox(width: 8),
+              Pill('Earn ${inr(s.settings.partnerPayout)}', bg: C.leaf100, fg: C.leaf800, icon: Icons.payments_rounded),
+              const Spacer(), Text(ago(o.at(OS.packed)), style: body(12, color: C.mute)),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              const Icon(Icons.location_on_rounded, size: 18, color: C.leaf600), const SizedBox(width: 6),
+              Expanded(child: Text('${o.address.area} · ${o.address.distanceKm.toStringAsFixed(1)} km · ~$eta min', style: body(14, w: FontWeight.w800))),
+            ]),
+            const SizedBox(height: 8),
+            Text('${o.itemCount} items · ${o.items.map((e) => '${e.name} × ${e.count}').join(', ')}', style: body(12.5, color: C.soft), maxLines: 3, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: Text(o.payMethod == 'cod' ? 'Collect ${inr(o.total)} cash' : 'Paid online · nothing to collect', style: body(13, w: FontWeight.w800, color: o.payMethod == 'cod' ? const Color(0xFF8A5A00) : C.leaf700))),
+              Text(o.slot, style: body(12, color: C.soft)),
+            ]),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: SoftButton('Decline', danger: true, icon: Icons.close_rounded, onTap: busy ? null : () async {
+                if (await confirm(context, 'Decline #${o.id}?', 'It goes to other riders. The store is told you declined.', yes: 'Decline', danger: true)) {
+                  s.declineDelivery(o.id, pid);
+                }
+              })),
+              const SizedBox(width: 10),
+              Expanded(flex: 2, child: GButton('Accept delivery', icon: Icons.check_rounded, loading: busy, onTap: () async {
+                setState(() => busy = true);
+                // Ask for location up front so the store and customer can follow the delivery.
+                await askLocation(context);
+                final ok = s.acceptDelivery(o.id, pid);
+                if (!mounted) return;
+                setState(() => busy = false);
+                if (ok) { toast(context, 'Accepted · open the Active tab'); shellTab.value = 1; }
+                else { toast(context, 'Another rider already took this order', error: true); }
+              })),
+            ]),
+          ]),
+        ),
+      ]),
+    ).rise(widget.index);
+  }
+}
+
 // ============================================================ active delivery
 class ActiveDelivery extends StatelessWidget {
   const ActiveDelivery({super.key});
@@ -109,7 +245,7 @@ class ActiveDelivery extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: list.isEmpty
-            ? const EmptyState('🛵', 'No active delivery', hint: 'When the store assigns you an order it appears here.')
+            ? const EmptyState('', 'No active delivery', image: 'assets/img/delivery.jpg', hint: 'Accept a request from the Dashboard and it will show up here.')
             : ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 24), children: [
                 Text('Active delivery', style: display(32)).rise(0),
                 const SizedBox(height: 14),
@@ -125,10 +261,7 @@ class ActiveDelivery extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(
-            padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: out ? const Color(0xFFDCEBFF) : C.leaf100, borderRadius: BorderRadius.circular(14)),
-            child: Text(out ? '🛵' : '📦', style: const TextStyle(fontSize: 22)),
-          ),
+          ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(width: 48, height: 48, child: AppImage(out ? 'assets/img/delivery.jpg' : (o.items.isEmpty ? '' : s.imageOf(o.items.first))))),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('#${o.id}', style: body(16, w: FontWeight.w900)), Text(out ? 'Heading to customer' : 'Pick up from store', style: body(12.5, color: C.soft)),
@@ -149,7 +282,11 @@ class ActiveDelivery extends StatelessWidget {
         Row(children: [
           Expanded(child: SoftButton('Call', icon: Icons.call_rounded, onTap: () => launchUrl(Uri.parse('tel:${o.customerPhone}')))),
           const SizedBox(width: 10),
-          Expanded(child: SoftButton('Navigate', icon: Icons.navigation_rounded, onTap: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('${o.address.full}')}'), mode: LaunchMode.externalApplication))),
+          Expanded(child: SoftButton('Navigate', icon: Icons.navigation_rounded, onTap: () => launchUrl(
+              Uri.parse(o.address.lat != null && o.address.lng != null
+                  ? 'https://www.google.com/maps/dir/?api=1&destination=${o.address.lat},${o.address.lng}'
+                  : 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(o.address.full)}'),
+              mode: LaunchMode.externalApplication))),
         ]),
         const SizedBox(height: 14),
         Panel(
@@ -161,10 +298,17 @@ class ActiveDelivery extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 8),
-        for (final it in o.items) Text('${it.emoji} ${it.name} · ${it.tier} × ${it.count}', style: body(12.5, color: C.soft)),
+        for (final it in o.items) Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [
+          PhotoThumb(s.imageOf(it), size: 30, radius: 9, emoji: it.emoji), const SizedBox(width: 10),
+          Expanded(child: Text('${it.name} · ${it.tier} × ${it.count}', style: body(12.5, color: C.soft))),
+        ])),
         const SizedBox(height: 16),
         if (!out)
-          GButton('Picked up · start delivery', icon: Icons.play_arrow_rounded, onTap: () { s.setStatus(o.id, OS.out, by: s.session?.id); toast(context, 'Delivery started · customer notified'); })
+          GButton('Picked up · start delivery', icon: Icons.play_arrow_rounded, onTap: () async {
+            final ok = await askLocation(context);   // live tracking while on the way
+            s.setStatus(o.id, OS.out, by: s.session?.id);
+            if (context.mounted) toast(context, ok ? 'Delivery started · sharing live location' : 'Delivery started · location sharing is off');
+          })
         else
           GButton('Mark delivered', icon: Icons.check_circle_rounded, onTap: () async {
             final msg = o.payMethod == 'cod' ? 'Confirm you collected ${inr(o.total)} in cash.' : 'Confirm the order reached the customer.';
@@ -197,7 +341,7 @@ class DeliveryHistory extends StatelessWidget {
             Expanded(child: Panel(child: Column(children: [AnimatedNumber(earned, prefix: '₹', style: display(28, color: C.leaf800)), Text('Total earned', style: body(12, color: C.soft))]))),
           ]).rise(1),
           const SizedBox(height: 14),
-          if (done.isEmpty) const EmptyState('🧾', 'No deliveries yet')
+          if (done.isEmpty) const EmptyState('', 'No deliveries yet', image: 'assets/img/delivery.jpg')
           else for (var i = 0; i < done.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -231,7 +375,7 @@ class DeliveryProfile extends StatelessWidget {
           const SizedBox(height: 14),
           Aurora(
             child: Row(children: [
-              CircleAvatar(radius: 32, backgroundColor: Colors.white24, child: const Text('🛵', style: TextStyle(fontSize: 30))),
+              ClipOval(child: SizedBox(width: 64, height: 64, child: AppImage('assets/img/delivery.jpg'))),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p?.name ?? '', style: display(24, color: Colors.white)), Text('+91 ${p?.phone ?? ''}', style: body(12.5, color: Colors.white70)),

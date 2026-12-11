@@ -25,7 +25,7 @@ class PricesScreen extends StatelessWidget {
           return Panel(
             onTap: () => _edit(context, s, p),
             child: Row(children: [
-              Text(p.emoji, style: const TextStyle(fontSize: 30)), const SizedBox(width: 12),
+              PhotoThumb(p.image ?? '', size: 46, radius: 14, emoji: p.emoji), const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.name, style: body(14.5, w: FontWeight.w800)),
                 const SizedBox(height: 4),

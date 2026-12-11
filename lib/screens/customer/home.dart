@@ -189,20 +189,24 @@ class _BannerCarouselState extends State<BannerCarousel> {
               },
               child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: 5),
-                padding: const EdgeInsets.all(20),
+                clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(28),
                   gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(b.from), Color(b.to)]),
                   boxShadow: [BoxShadow(color: Color(b.to).withOpacity(.4), blurRadius: 24, offset: const Offset(0, 12), spreadRadius: -8)],
                 ),
-                child: Stack(children: [
-                  Positioned(right: 0, bottom: -6, child: Text(b.emoji, style: const TextStyle(fontSize: 84))
-                      .animate(onPlay: (c) => c.repeat(reverse: true)).moveY(begin: -5, end: 5, duration: 2.seconds, curve: Curves.easeInOut)),
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(b.title, style: display(26, color: Colors.white)),
-                    const SizedBox(height: 6),
-                    SizedBox(width: 190, child: Text(b.subtitle, style: body(13, color: Colors.white.withOpacity(.9)))),
-                  ]),
+                child: Stack(fit: StackFit.expand, children: [
+                  if (b.image.isNotEmpty) AppImage(b.image),
+                  DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
+                      colors: [C.leaf950.withOpacity(.82), C.leaf950.withOpacity(.15)]))),
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(b.title, style: display(26, color: Colors.white)),
+                      const SizedBox(height: 6),
+                      SizedBox(width: 190, child: Text(b.subtitle, style: body(13, color: Colors.white.withOpacity(.92)))),
+                    ]),
+                  ),
                 ]),
               ),
             );
@@ -229,16 +233,23 @@ class CategoryTile extends StatelessWidget {
   Widget build(BuildContext context) => Press(
         onTap: () => go(context, CategoryProductsScreen(c.slug)),
         child: Container(
-          width: 92, padding: const EdgeInsets.all(10),
+          width: 104,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(c.from).withOpacity(.55), Color(c.to).withOpacity(.75)]),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(c.from), Color(c.to)]),
+            boxShadow: softShadow(.18),
           ),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(c.emoji, style: const TextStyle(fontSize: 34)),
-            const SizedBox(height: 6),
-            Text(c.name, style: body(12.5, w: FontWeight.w800, color: C.leaf950)),
-            Text(c.blurb, style: body(10, color: C.leaf950.withOpacity(.65)), maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Stack(fit: StackFit.expand, children: [
+            if (c.image.isNotEmpty) AppImage(c.image),
+            const Scrim(strength: .78),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(c.name, style: body(13, w: FontWeight.w800, color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(c.blurb, style: body(10, color: Colors.white70), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
           ]),
         ),
       );

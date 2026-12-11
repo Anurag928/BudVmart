@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../models/models.dart';
+import '../../services/location_service.dart';
 import '../../widgets/common.dart';
 
 const _gradients = [
@@ -28,7 +29,7 @@ class CategoriesAdminScreen extends StatelessWidget {
                 return Panel(
                   onTap: () => _edit(context, s, c),
                   child: Row(children: [
-                    Container(width: 52, height: 52, alignment: Alignment.center, decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: LinearGradient(colors: [Color(c.from), Color(c.to)])), child: Text(c.emoji, style: const TextStyle(fontSize: 26))),
+                    PhotoThumb(c.image, size: 52, radius: 16, emoji: c.emoji),
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(c.name, style: body(15, w: FontWeight.w800)), Text('${s.products.where((p) => p.category == c.slug).length} products · ${c.blurb}', style: body(12.5, color: C.soft)),
@@ -63,7 +64,7 @@ class CategoriesAdminScreen extends StatelessWidget {
         Expanded(flex: 2, child: GButton('Save', icon: Icons.check_rounded, onTap: () {
           if (name.text.trim().isEmpty) return;
           final slug = c?.slug ?? name.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
-          s.saveCategory(ShopCategory(slug, name.text.trim(), emoji.text.trim(), blurb.text.trim(), _gradients[g].$1 + 0, _gradients[g].$2 + 0));
+          s.saveCategory(ShopCategory(slug, name.text.trim(), emoji.text.trim(), blurb.text.trim(), _gradients[g].$1 + 0, _gradients[g].$2 + 0, image: c?.image ?? ''));
           Navigator.pop(ctx);
         })),
       ]),
@@ -90,7 +91,7 @@ class HomepageOffersScreen extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               onTap: () => _edit(context, s, s.banners[i]),
               child: Row(children: [
-                Container(width: 64, height: 52, alignment: Alignment.center, decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: LinearGradient(colors: [Color(s.banners[i].from), Color(s.banners[i].to)])), child: Text(s.banners[i].emoji, style: const TextStyle(fontSize: 26))),
+                ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(width: 64, height: 52, child: AppImage(s.banners[i].image, fallback: Container(color: Color(s.banners[i].to))))),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(s.banners[i].title, style: body(14.5, w: FontWeight.w800)), Text(s.banners[i].subtitle, style: body(12, color: C.soft), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -108,7 +109,7 @@ class HomepageOffersScreen extends StatelessWidget {
             child: Panel(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(children: [
-                Text(p.emoji, style: const TextStyle(fontSize: 24)), const SizedBox(width: 10),
+                PhotoThumb(p.image ?? '', size: 38, radius: 11, emoji: p.emoji), const SizedBox(width: 10),
                 Expanded(child: Text(p.name, style: body(14, w: FontWeight.w800))),
                 Press(
                   onTap: () => _offer(context, s, p),
@@ -153,7 +154,7 @@ class HomepageOffersScreen extends StatelessWidget {
         if (b != null) ...[Expanded(child: SoftButton('Delete', danger: true, onTap: () { s.deleteBanner(b.id); Navigator.pop(ctx); })), const SizedBox(width: 10)],
         Expanded(flex: 2, child: GButton('Save', icon: Icons.check_rounded, onTap: () {
           if (title.text.trim().isEmpty) return;
-          s.saveBanner(PromoBanner(id: b?.id ?? 'b${DateTime.now().millisecondsSinceEpoch}', title: title.text.trim(), subtitle: sub.text.trim(), emoji: emoji.text.trim(), from: _gradients[g].$1 + 0, to: _gradients[g].$2 + 0, active: b?.active ?? true));
+          s.saveBanner(PromoBanner(id: b?.id ?? 'b${DateTime.now().millisecondsSinceEpoch}', title: title.text.trim(), subtitle: sub.text.trim(), emoji: emoji.text.trim(), from: _gradients[g].$1 + 0, to: _gradients[g].$2 + 0, active: b?.active ?? true, image: b?.image ?? ''));
           Navigator.pop(ctx);
         })),
       ]),
@@ -240,6 +241,26 @@ class DeliverySettingsScreen extends StatelessWidget {
           ])),
           Switch(value: st.storeOpen, onChanged: (v) { st.storeOpen = v; s.saveSettings(); }),
         ])),
+        const SectionTitle('Store location'),
+        Panel(child: Row(children: [
+          const Icon(Icons.storefront_rounded, color: C.leaf600), const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(st.storeLat == null ? 'Not set' : '${st.storeLat!.toStringAsFixed(4)}, ${st.storeLng!.toStringAsFixed(4)}', style: body(14.5, w: FontWeight.w800)),
+            Text('Used to work out each customer\'s distance and delivery fee.', style: body(12, color: C.soft)),
+          ])),
+          Press(
+            onTap: () async {
+              final err = await LocationService.ensure();
+              if (err != null) { if (context.mounted) toast(context, err, error: true); return; }
+              final p = await LocationService.current();
+              if (p == null) { if (context.mounted) toast(context, 'Could not read your location', error: true); return; }
+              st.storeLat = p.latitude; st.storeLng = p.longitude; s.saveSettings();
+              if (context.mounted) toast(context, 'Store location set to where you are now');
+            },
+            child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(14)),
+                child: Text('Set here', style: body(12.5, w: FontWeight.w800, color: Colors.white))),
+          ),
+        ])),
         const SectionTitle('Fees & radius'),
         _slider('Base delivery fee', '₹${st.baseFee}', st.baseFee.toDouble(), 0, 100, (v) { st.baseFee = v.round(); s.saveSettings(); }),
         _slider('Extra per km (after 2 km)', '₹${st.perKmFee}/km', st.perKmFee.toDouble(), 0, 30, (v) { st.perKmFee = v.round(); s.saveSettings(); }),
@@ -251,7 +272,7 @@ class DeliverySettingsScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Panel(child: Row(children: [
-              const Text('🛵', style: TextStyle(fontSize: 28)), const SizedBox(width: 12),
+              ClipOval(child: SizedBox(width: 44, height: 44, child: AppImage('assets/img/delivery.jpg'))), const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.name, style: body(14.5, w: FontWeight.w800)), Text('${p.phone} · PIN ${p.pin}\n${p.vehicle}', style: body(12, color: C.soft)),
               ])),

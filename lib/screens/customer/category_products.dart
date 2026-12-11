@@ -26,14 +26,15 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
       body: CustomScrollView(slivers: [
         SliverAppBar(
           pinned: true, expandedHeight: 150, backgroundColor: c == null ? C.leaf600 : Color(c.to),
-          leading: IconButton(icon: const Icon(Icons.arrow_back_rounded, color: C.leaf950), onPressed: () => Navigator.pop(context)),
+          leading: IconButton(icon: const Icon(Icons.arrow_back_rounded, color: Colors.white), onPressed: () => Navigator.pop(context)),
           flexibleSpace: FlexibleSpaceBar(
             titlePadding: const EdgeInsets.fromLTRB(56, 0, 16, 14),
-            title: Text(c?.name ?? 'Category', style: display(24, color: C.leaf950)),
-            background: Container(
-              decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(c?.from ?? 0xFFA9EABC), Color(c?.to ?? 0xFF3FC070)])),
-              child: Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(right: 24, top: 20), child: Text(c?.emoji ?? '🛒', style: const TextStyle(fontSize: 80)))),
-            ),
+            title: Text(c?.name ?? 'Category', style: display(24, color: Colors.white)),
+            background: Stack(fit: StackFit.expand, children: [
+              Container(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(c?.from ?? 0xFFA9EABC), Color(c?.to ?? 0xFF3FC070)]))),
+              if (c != null && c.image.isNotEmpty) AppImage(c.image),
+              const Scrim(strength: .85),
+            ]),
           ),
         ),
         SliverToBoxAdapter(
@@ -56,7 +57,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
           ),
         ),
         if (items.isEmpty)
-          const SliverFillRemaining(hasScrollBody: false, child: EmptyState('🌱', 'Restocking soon', hint: 'Nothing available in this category right now.'))
+          const SliverFillRemaining(hasScrollBody: false, child: EmptyState('', 'Restocking soon', image: 'assets/img/cat_vegetables.jpg', hint: 'Nothing available in this category right now.'))
         else
           SliverPadding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 24), sliver: ProductGrid(items)),
       ]),

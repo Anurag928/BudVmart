@@ -33,7 +33,7 @@ class InventoryScreen extends StatelessWidget {
         return Panel(
           child: Column(children: [
             Row(children: [
-              Text(p.emoji, style: const TextStyle(fontSize: 28)), const SizedBox(width: 10),
+              PhotoThumb(p.image ?? '', size: 44, radius: 13, emoji: p.emoji), const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.name, style: body(14.5, w: FontWeight.w800)),
                 Text(p.out ? 'Out of stock' : '${qtyText(p.stock)} ${p.unit} in stock', style: body(12.5, w: FontWeight.w700, color: p.low ? C.petal : C.soft)),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../models/models.dart';
+import '../../services/location_service.dart';
 import '../../widgets/common.dart';
 import '../../widgets/notifications_screen.dart';
 
@@ -81,6 +82,30 @@ class _AddressScreenState extends State<AddressScreen> {
   late final pin = TextEditingController(text: s.address.pincode);
   late String label = s.address.label;
   late double km = s.address.distanceKm;
+  late double? lat = s.address.lat, lng = s.address.lng;
+  bool locating = false;
+
+  Future<void> useMyLocation() async {
+    setState(() => locating = true);
+    final err = await LocationService.ensure();
+    if (err != null) {
+      if (mounted) { setState(() => locating = false); toast(context, err, error: true); }
+      return;
+    }
+    final p = await LocationService.current();
+    if (!mounted) return;
+    setState(() => locating = false);
+    if (p == null) { toast(context, 'Could not get your location. Try again outdoors.', error: true); return; }
+    setState(() {
+      lat = p.latitude; lng = p.longitude;
+      final st = s.settings;
+      if (st.storeLat != null && st.storeLng != null) {
+        // straight-line distance x 1.3 is a good estimate of the road distance
+        km = (LocationService.km(st.storeLat!, st.storeLng!, p.latitude, p.longitude) * 1.3).clamp(0.5, 20).toDouble();
+      }
+    });
+    toast(context, 'Location saved · riders can find you easily');
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -107,12 +132,29 @@ class _AddressScreenState extends State<AddressScreen> {
           Field('House / flat / street', ctrl: line1, hint: '12, 4th Cross, Defence Colony', lines: 2),
           Field('Area', ctrl: area, hint: 'Indiranagar'),
           Field('Pincode', ctrl: pin, type: TextInputType.number, maxLen: 6),
+          Press(
+            onTap: locating ? null : useMyLocation,
+            child: Container(
+              padding: const EdgeInsets.all(14), margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(color: lat == null ? C.leaf50 : C.leaf100, borderRadius: BorderRadius.circular(18), border: Border.all(color: lat == null ? C.leaf900.withOpacity(.08) : C.leaf500)),
+              child: Row(children: [
+                locating
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
+                    : Icon(lat == null ? Icons.my_location_rounded : Icons.check_circle_rounded, color: C.leaf600),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(lat == null ? 'Use my current location' : 'Location saved', style: body(14, w: FontWeight.w800)),
+                  Text(lat == null ? 'Allow location so the rider can find your door faster.' : '${lat!.toStringAsFixed(4)}, ${lng!.toStringAsFixed(4)} · tap to refresh', style: body(12, color: C.soft)),
+                ])),
+              ]),
+            ),
+          ),
           Text('DISTANCE FROM STORE · ${km.toStringAsFixed(1)} km', style: body(11, w: FontWeight.w800, color: C.soft)),
           Slider(value: km, min: 0.5, max: 20, divisions: 39, activeColor: C.leaf600, onChanged: (v) => setState(() => km = v)),
-          Text('Delivery fee is calculated from this distance. (Live GPS can replace this later.)', style: body(12, color: C.mute)),
+          Text('Delivery fee is calculated from this distance. Using your location sets it automatically once the store location is set.', style: body(12, color: C.mute)),
           const SizedBox(height: 20),
           GButton('Save address', icon: Icons.check_rounded, onTap: () {
-            s.setAddress(Address(label: label, line1: line1.text.trim(), area: area.text.trim(), pincode: pin.text.trim(), distanceKm: km), name: name.text);
+            s.setAddress(Address(label: label, line1: line1.text.trim(), area: area.text.trim(), pincode: pin.text.trim(), distanceKm: km, lat: lat, lng: lng), name: name.text);
             Navigator.pop(context);
             toast(context, 'Address saved');
           }),
@@ -129,7 +171,7 @@ class WishlistScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Wishlist')),
       body: items.isEmpty
-          ? const EmptyState('💚', 'Nothing saved yet', hint: 'Tap the heart on any product to save it.')
+          ? const EmptyState('', 'Nothing saved yet', image: 'assets/img/p8.jpg', hint: 'Tap the heart on any product to save it.')
           : ListView.separated(
               padding: const EdgeInsets.all(18), itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (_, i) => Panel(

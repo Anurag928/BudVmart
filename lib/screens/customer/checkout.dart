@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
+import '../../models/models.dart';
+import '../../services/location_service.dart';
 import '../../services/payment_service.dart';
 import '../../widgets/common.dart';
 import 'order_success.dart';
@@ -16,7 +18,7 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   String pay = 'razorpay', slot = 'Now · ~45 min';
-  bool busy = false;
+  bool busy = false, askedLocation = false;
   static const slots = ['Now · ~45 min', 'Today · 5 – 7 PM', 'Tomorrow · 7 – 9 AM'];
 
   Future<void> place() async {
@@ -25,6 +27,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (!s.settings.storeOpen) { toast(context, 'Store is closed right now', error: true); return; }
     if (s.address.line1.trim().isEmpty) { toast(context, 'Add your delivery address first', error: true); return; }
     if (s.address.distanceKm > s.settings.maxRadiusKm) { toast(context, 'Sorry, we deliver within ${s.settings.maxRadiusKm.toStringAsFixed(0)} km only', error: true); return; }
+    // Offer to share the exact location once, so the rider can find the door.
+    if (s.address.lat == null && !askedLocation) {
+      askedLocation = true;
+      final share = await confirm(context, 'Share your location?', 'Allow location so the delivery partner can find your exact spot and you can follow your order.', yes: 'Allow');
+      if (share) {
+        final err = await LocationService.ensure();
+        if (err == null) {
+          final p = await LocationService.current();
+          if (p != null) {
+            final a = s.address;
+            s.setAddress(Address(label: a.label, line1: a.line1, area: a.area, pincode: a.pincode, distanceKm: a.distanceKm, lat: p.latitude, lng: p.longitude));
+          }
+        } else if (mounted) {
+          toast(context, err, error: true);
+        }
+      }
+    }
+    if (!mounted) return;
     setState(() => busy = true);
     String? paymentId;
     if (pay == 'razorpay') {
@@ -88,7 +108,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     child: Row(children: [
-                      Text(l.product.emoji, style: const TextStyle(fontSize: 22)), const SizedBox(width: 10),
+                      PhotoThumb(l.product.image ?? '', size: 38, radius: 11, emoji: l.product.emoji), const SizedBox(width: 10),
                       Expanded(child: Text('${l.product.name} · ${l.tier.label} × ${l.line.count}', style: body(13.5, w: FontWeight.w600))),
                       Text(inr(l.total), style: body(13.5, w: FontWeight.w800)),
                     ]),

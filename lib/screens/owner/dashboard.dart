@@ -82,7 +82,7 @@ class AdminDashboard extends StatelessWidget {
                   width: 150, padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), border: Border.all(color: C.petal.withOpacity(.25))),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(low[i].emoji, style: const TextStyle(fontSize: 26)),
+                    PhotoThumb(low[i].image ?? '', size: 40, radius: 12, emoji: low[i].emoji),
                     const Spacer(),
                     Text(low[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: body(13, w: FontWeight.w800)),
                     Text(low[i].out ? 'Out of stock' : '${qtyText(low[i].stock)} ${low[i].unit} left', style: body(12, w: FontWeight.w700, color: C.petal)),

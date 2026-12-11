@@ -51,7 +51,7 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
           Expanded(
             child: res.isEmpty
-                ? EmptyState('🔍', 'Nothing found', hint: q.isEmpty ? 'Try a product or category' : 'No match for "$q". Try another word.')
+                ? EmptyState('', 'Nothing found', image: 'assets/img/cat_groceries.jpg', hint: q.isEmpty ? 'Try a product or category' : 'No match for "$q". Try another word.')
                 : CustomScrollView(slivers: [
                     SliverPadding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), sliver: ProductGrid(res)),
                   ]),

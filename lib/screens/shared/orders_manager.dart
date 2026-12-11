@@ -50,7 +50,7 @@ class _OrdersManagerState extends State<OrdersManager> {
           ),
           Expanded(
             child: list.isEmpty
-                ? const EmptyState('📭', 'No orders here', hint: 'New orders appear instantly.')
+                ? const EmptyState('', 'No orders here', image: 'assets/img/cat_vegetables.jpg', hint: 'New orders appear instantly.')
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(18, 10, 18, 24), itemCount: list.length, separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (_, i) => OrderCard(list[i], canAct: canAct).rise(i),
@@ -92,11 +92,23 @@ class OrderCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(children: [
             if (o.status == OS.placed) Expanded(child: GButton('Confirm order', icon: Icons.check_rounded, onTap: () => s.setStatus(o.id, OS.confirmed, by: by))),
-            if (o.status == OS.confirmed) Expanded(child: GButton('Mark packed', icon: Icons.inventory_2_rounded, onTap: () => s.setStatus(o.id, OS.packed, by: by))),
+            if (o.status == OS.confirmed) Expanded(child: GButton('Packed · request a rider', icon: Icons.inventory_2_rounded, onTap: () { s.setStatus(o.id, OS.packed, by: by); toast(context, 'Delivery request sent to all riders'); })),
             if (o.status == OS.packed)
-              Expanded(child: GButton(partner == null ? 'Assign delivery partner' : 'Reassign partner', icon: Icons.two_wheeler_rounded,
-                  gradient: partner == null ? C.brand : const LinearGradient(colors: [C.leaf700, C.leaf800]), onTap: () => pickPartner(context, o.id))),
-            if (o.status == OS.out) Expanded(child: Text('🛵 With ${partner?.name ?? 'partner'} · delivered once the rider confirms', style: body(12.5, color: C.soft))),
+              Expanded(child: Row(children: [
+                Container(width: 10, height: 10, decoration: BoxDecoration(color: partner == null ? C.marigoldDeep : C.leaf500, shape: BoxShape.circle)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(
+                  partner == null
+                      ? 'Request sent to riders${o.declinedBy.isEmpty ? '' : ' · ${o.declinedBy.length} declined'}. Waiting for one to accept…'
+                      : '${partner.name} accepted · waiting for pickup',
+                  style: body(12.5, w: FontWeight.w700, color: C.soft),
+                )),
+                if (partner == null) ...[
+                  const SizedBox(width: 8),
+                  SizedBox(width: 96, child: SoftButton('Assign', icon: Icons.two_wheeler_rounded, onTap: () => pickPartner(context, o.id))),
+                ],
+              ])),
+            if (o.status == OS.out) Expanded(child: Text('On the way with ${partner?.name ?? 'rider'} · delivered once the rider confirms', style: body(12.5, color: C.soft))),
             if (o.status == OS.placed || o.status == OS.confirmed) ...[
               const SizedBox(width: 8),
               SizedBox(width: 52, child: SoftButton('', danger: true, icon: Icons.close_rounded, onTap: () async {
@@ -112,9 +124,9 @@ class OrderCard extends StatelessWidget {
 
 void pickPartner(BuildContext context, String orderId) {
   final s = context.read<AppState>();
-  showSheet(context, 'Assign delivery partner', (ctx) {
+  showSheet(context, 'Assign a rider manually', (ctx) {
     final active = s.partners.where((p) => p.active).toList();
-    if (active.isEmpty) return const EmptyState('🛵', 'No active partners', hint: 'Add one in Delivery Settings.');
+    if (active.isEmpty) return const EmptyState('', 'No active partners', image: 'assets/img/delivery.jpg', hint: 'Add one in Delivery Settings.');
     return Column(children: [
       for (final p in active)
         Padding(
@@ -122,7 +134,7 @@ void pickPartner(BuildContext context, String orderId) {
           child: Panel(
             onTap: () { s.assignPartner(orderId, p.id); Navigator.pop(ctx); toast(context, 'Assigned to ${p.name}'); },
             child: Row(children: [
-              const Text('🛵', style: TextStyle(fontSize: 28)), const SizedBox(width: 12),
+              ClipOval(child: SizedBox(width: 44, height: 44, child: AppImage('assets/img/delivery.jpg'))), const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.name, style: body(15, w: FontWeight.w800)),
                 Text('${p.vehicle} · ⭐ ${p.rating} · ${s.orders.where((o) => o.partnerId == p.id && o.active).length} active', style: body(12, color: C.soft)),
@@ -149,7 +161,7 @@ class OrderSheet extends StatelessWidget {
       Panel(child: Column(children: [
         for (final it in o.items)
           Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
-            Text(it.emoji, style: const TextStyle(fontSize: 22)), const SizedBox(width: 10),
+            PhotoThumb(s.imageOf(it), size: 36, radius: 11, emoji: it.emoji), const SizedBox(width: 10),
             Expanded(child: Text('${it.name} · ${it.tier} × ${it.count}', style: body(13.5, w: FontWeight.w600))),
             Text(inr(it.price * it.count), style: body(13.5, w: FontWeight.w800)),
           ])),
@@ -166,9 +178,65 @@ class OrderSheet extends StatelessWidget {
         Press(onTap: () => launchUrl(Uri.parse('tel:${o.customerPhone}')), child: Container(padding: const EdgeInsets.all(11), decoration: const BoxDecoration(gradient: C.brand, shape: BoxShape.circle), child: const Icon(Icons.call_rounded, color: Colors.white, size: 19))),
       ])),
       const SizedBox(height: 12),
+      _RiderStatus(o),
+      const SizedBox(height: 12),
       Text('TIMELINE', style: body(11, w: FontWeight.w800, color: C.soft)),
       const SizedBox(height: 6),
       for (final t in o.timeline) Text('${OS.labels[t.status]}  ·  ${clock(t.at)}', style: body(13, color: C.soft)),
     ]);
+  }
+}
+
+/// Delivery status for the store: who has it, who declined, and where the rider is right now.
+class _RiderStatus extends StatelessWidget {
+  final Order o;
+  const _RiderStatus(this.o);
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppState>();
+    final p = s.partner(o.partnerId);
+    final declined = o.declinedBy.map((id) => s.partner(id)?.name ?? id).toList();
+    final hasPos = o.riderLat != null && o.riderLng != null;
+    final km = s.kmBetween(o.riderLat, o.riderLng, o.address.lat, o.address.lng);
+    String line;
+    if (o.status == OS.delivered) {
+      line = p == null ? 'Delivered' : 'Delivered by ${p.name}';
+    } else if (o.status == OS.cancelled) {
+      line = 'Order cancelled';
+    } else if (p != null) {
+      line = o.status == OS.out ? '${p.name} is on the way' : '${p.name} accepted · pickup pending';
+    } else if (o.status == OS.packed) {
+      line = 'Waiting for a rider to accept';
+    } else {
+      line = 'A rider is requested once the order is packed';
+    }
+    return Panel(
+      color: C.leaf50,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          ClipOval(child: SizedBox(width: 38, height: 38, child: AppImage('assets/img/delivery.jpg'))), const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('DELIVERY', style: body(10.5, w: FontWeight.w800, color: C.soft)),
+            Text(line, style: body(14, w: FontWeight.w800)),
+          ])),
+          if (p != null) Press(onTap: () => launchUrl(Uri.parse('tel:${p.phone}')), child: Container(padding: const EdgeInsets.all(10), decoration: const BoxDecoration(gradient: C.brand, shape: BoxShape.circle), child: const Icon(Icons.call_rounded, color: Colors.white, size: 18))),
+        ]),
+        if (declined.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Declined by: ${declined.join(', ')}', style: body(12, color: C.petal, w: FontWeight.w700)),
+        ],
+        if (o.status == OS.out) ...[
+          const SizedBox(height: 10),
+          if (hasPos) Row(children: [
+            const Icon(Icons.my_location_rounded, size: 16, color: C.leaf600), const SizedBox(width: 6),
+            Expanded(child: Text('Live location ${ago(o.riderAt)}${km == null ? '' : ' · ${km.toStringAsFixed(1)} km from customer'}', style: body(12.5, w: FontWeight.w700, color: C.leaf700))),
+            Press(
+              onTap: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${o.riderLat},${o.riderLng}'), mode: LaunchMode.externalApplication),
+              child: Text('View map', style: body(12.5, w: FontWeight.w800, color: C.sky)),
+            ),
+          ]) else Text('Waiting for the rider\'s location…', style: body(12.5, color: C.soft)),
+        ],
+      ]),
+    );
   }
 }

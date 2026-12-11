@@ -24,24 +24,42 @@ jobs:
       - name: Generate Android project
         run: flutter create . --project-name budvmart --org com.budvmart --platforms android
 
-      - name: Patch Android (minSdk, internet, link queries)
+      - name: Patch Android (minSdk, permissions, desugaring, label)
         run: |
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle* || true
           python3 - <<'PY'
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           add = '''<uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
               <queries>
                   <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="tel"/></intent>
                   <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
               </queries>
               <application'''
           s = s.replace("<application", add, 1)
+          s = s.replace('android:label="budvmart"', 'android:label="BudvMart"')
           open(p, "w").write(s)
 
-          # Android lint crashes inside some plugins (tool bug); lint is not needed to build the APK.
           import os
           NL = chr(10)
+          # flutter_local_notifications needs Java 8+ API desugaring
+          for f in ("android/app/build.gradle.kts", "android/app/build.gradle"):
+              if not os.path.exists(f):
+                  continue
+              g = open(f).read()
+              kts = f.endswith(".kts")
+              if "compileOptions {" in g:
+                  flag = "isCoreLibraryDesugaringEnabled = true" if kts else "coreLibraryDesugaringEnabled true"
+                  g = g.replace("compileOptions {", "compileOptions {" + NL + "        " + flag, 1)
+              dep = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")' if kts else "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+              g += NL + "dependencies {" + NL + "    " + dep + NL + "}" + NL
+              open(f, "w").write(g)
+
+          # Android lint crashes inside some plugins (tool bug); lint is not needed to build the APK.
           for f, q in (("android/build.gradle.kts", '"'), ("android/build.gradle", "'")):
               if os.path.exists(f):
                   open(f, "a").write(NL + "subprojects {" + NL + "    tasks.matching { it.name.startsWith(" + q + "lint" + q + ") }.configureEach { enabled = false }" + NL + "}" + NL)

@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config.dart';
 import '../models/models.dart';
 import '../services/firebase_service.dart';
+import '../services/location_service.dart';
+import '../services/notification_service.dart';
 import 'seed.dart';
 
 class CartLineView {
@@ -33,6 +35,9 @@ class AppState extends ChangeNotifier {
   Address address = Address();
   List<String> wishlist = [];
   String customerName = 'Guest';
+  Set<String> readIds = {};
+  Set<String> notifiedIds = {};
+  int installedAt = 0;
 
   SharedPreferences? _sp;
   final _rand = Random();
@@ -47,15 +52,35 @@ class AppState extends ChangeNotifier {
     } else {
       _seed();
     }
+    if (installedAt == 0) installedAt = DateTime.now().millisecondsSinceEpoch;
+    // Refresh bundled photos for seeded items saved by an older version of the app.
+    _backfillImages();
+    await NotificationService.init();
     await FirebaseService.init();
     if (FirebaseService.enabled) _startSync();
     ready = true;
+    _save();
     notifyListeners();
   }
 
   void _seed() {
     products = seedProducts(); categories = seedCategories(); banners = seedBanners();
     staff = seedStaff(); partners = seedPartners(); orders = seedOrders(products);
+  }
+
+  void _backfillImages() {
+    final sp = {for (final p in seedProducts()) p.id: p.image};
+    for (final p in products) {
+      if ((p.image == null || p.image!.isEmpty) && sp[p.id] != null) p.image = sp[p.id];
+    }
+    final sc = {for (final c in seedCategories()) c.slug: c.image};
+    for (final c in categories) {
+      if (c.image.isEmpty && sc[c.slug] != null) c.image = sc[c.slug]!;
+    }
+    final sb = {for (final b in seedBanners()) b.id: b.image};
+    for (final b in banners) {
+      if (b.image.isEmpty && sb[b.id] != null) b.image = sb[b.id]!;
+    }
   }
 
   void _load(Map m) {
@@ -67,21 +92,38 @@ class AppState extends ChangeNotifier {
     if (m['address'] != null) address = Address.fromMap(m['address']);
     if (m['session'] != null) session = Session.fromMap(m['session']);
     wishlist = ((m['wishlist'] ?? []) as List).cast<String>();
+    readIds = ((m['readIds'] ?? []) as List).cast<String>().toSet();
+    notifiedIds = ((m['notifiedIds'] ?? []) as List).cast<String>().toSet();
+    installedAt = (m['installedAt'] as num?)?.toInt() ?? 0;
     customerName = m['customerName'] ?? 'Guest';
   }
 
   void _save() {
+    final ni = notifiedIds.toList();
     _sp?.setString('budvmart_db_v1', jsonEncode({
       'products': products.map((e) => e.toMap()).toList(), 'categories': categories.map((e) => e.toMap()).toList(),
       'orders': orders.map((e) => e.toMap()).toList(), 'staff': staff.map((e) => e.toMap()).toList(),
       'partners': partners.map((e) => e.toMap()).toList(), 'banners': banners.map((e) => e.toMap()).toList(),
-      'notices': notices.map((e) => e.toMap()).toList(), 'cart': cart.map((e) => e.toMap()).toList(),
+      'notices': notices.take(300).map((e) => e.toMap()).toList(), 'cart': cart.map((e) => e.toMap()).toList(),
       'settings': settings.toMap(), 'address': address.toMap(), 'wishlist': wishlist, 'customerName': customerName,
-      'session': session?.toMap(),
+      'session': session?.toMap(), 'readIds': readIds.toList(), 'installedAt': installedAt,
+      'notifiedIds': ni.length > 400 ? ni.sublist(ni.length - 400) : ni,
     }));
   }
 
-  void _changed() { _save(); notifyListeners(); }
+  void _changed() { _fireNotifications(); _save(); notifyListeners(); }
+
+  /// Shows a phone notification for each new notice addressed to the signed-in user.
+  void _fireNotifications() {
+    if (session == null) return;
+    final auds = audiences;
+    final fresh = notices.where((n) => auds.contains(n.audience) && !notifiedIds.contains(n.id) && n.at >= installedAt).toList()
+      ..sort((a, b) => a.at.compareTo(b.at));
+    for (final n in fresh) {
+      notifiedIds.add(n.id);
+      NotificationService.show(n.id, n.title, n.body);
+    }
+  }
 
   void _startSync() {
     void bind<T>(String col, List<T> seedRows, String Function(T) idOf, Map<String, dynamic> Function(T) toMap,
@@ -114,6 +156,12 @@ class AppState extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------------ auth
+  void _signedIn(Session s) {
+    session = s;
+    NotificationService.requestPermission();
+    _changed();
+  }
+
   /// Returns an error message, or null on success.
   Future<String?> signInCustomer(String phone, String otp, {String? name}) async {
     try {
@@ -124,8 +172,7 @@ class AppState extends ChangeNotifier {
       }
     } catch (e) { return e.toString(); }
     if (name != null && name.trim().isNotEmpty) customerName = name.trim();
-    session = Session('customer', phone, customerName, phone);
-    _changed();
+    _signedIn(Session('customer', phone, customerName, phone));
     return null;
   }
 
@@ -137,8 +184,7 @@ class AppState extends ChangeNotifier {
         return 'Invalid owner credentials';
       }
     } catch (e) { return e.toString(); }
-    session = Session('owner', email, 'Store Owner');
-    _changed();
+    _signedIn(Session('owner', email, 'Store Owner'));
     return null;
   }
 
@@ -146,8 +192,7 @@ class AppState extends ChangeNotifier {
     final s = staff.where((e) => e.id.toLowerCase() == id.trim().toLowerCase()).firstOrNull;
     if (s == null || s.pin != pin) return 'Invalid employee ID or PIN';
     if (!s.active) return 'This account is deactivated. Contact the owner';
-    session = Session('staff', s.id, s.name);
-    _changed();
+    _signedIn(Session('staff', s.id, s.name));
     return null;
   }
 
@@ -155,8 +200,7 @@ class AppState extends ChangeNotifier {
     final p = partners.where((e) => e.phone == phone.trim()).firstOrNull;
     if (p == null || p.pin != pin) return 'Invalid mobile number or PIN';
     if (!p.active) return 'This account is deactivated. Contact the owner';
-    session = Session('delivery', p.id, p.name, p.phone);
-    _changed();
+    _signedIn(Session('delivery', p.id, p.name, p.phone));
     return null;
   }
 
@@ -176,6 +220,8 @@ class AppState extends ChangeNotifier {
   List<Product> inCategory(String slug) => shelf.where((p) => p.category == slug).toList();
   List<Product> get lowStock => products.where((p) => p.low).toList()..sort((a, b) => a.stock.compareTo(b.stock));
   List<Order> get myOrders => orders.where((o) => o.customerPhone == session?.id).toList();
+  String imageOf(OrderItem i) => product(i.productId)?.image ?? i.image ?? '';
+  Partner? partner(String? id) => id == null ? null : partners.where((p) => p.id == id).firstOrNull;
 
   // ------------------------------------------------------------------ cart
   int get cartCount => cart.fold(0, (a, l) => a + l.count);
@@ -223,10 +269,18 @@ class AppState extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------------ catalog writes
+  /// Saves a product. A new (or newly visible) product, or a bigger offer, also notifies every customer.
   void saveProduct(Product p) {
     final i = products.indexWhere((x) => x.id == p.id);
+    final old = i >= 0 ? products[i] : null;
     i >= 0 ? products[i] = p : products.insert(0, p);
     FirebaseService.set('products', p.id, p.toMap());
+    if (p.available && (old == null || !old.available)) {
+      _notify('customers', old == null ? 'New arrival 🌿' : 'Back on the shelf 🛒',
+          '${p.name} is now available · from ₹${p.fromPrice}', kind: 'offer');
+    } else if (old != null && p.available && p.offerPercent > old.offerPercent) {
+      _notify('customers', 'Offer alert 🏷️', '${p.offerPercent}% off on ${p.name}', kind: 'offer');
+    }
     _changed();
   }
 
@@ -349,32 +403,91 @@ class AppState extends ChangeNotifier {
     if (status == OS.delivered && o.payMethod == 'cod') o.payStatus = 'paid';
     FirebaseService.set('orders', o.id, o.toMap());
     _notify(o.customerPhone, _msgs[status] ?? 'Order update', 'Order #${o.id} is now ${OS.labels[status]!.toLowerCase()}.');
+    if (status == OS.packed && o.partnerId == null) {
+      // Admin pressed "Packed": broadcast to every delivery partner who is signed in.
+      _notify('delivery', 'New delivery request 🛵', 'Order #${o.id} · ${o.address.area} · ${o.address.distanceKm.toStringAsFixed(1)} km · earn ₹${settings.partnerPayout}');
+    }
     _changed();
   }
 
+  // ------------------------------------------------------------------ delivery requests
+  /// Packed orders nobody has taken yet that this partner has not declined.
+  List<Order> requestsFor(String partnerId) =>
+      orders.where((o) => o.status == OS.packed && o.partnerId == null && !o.declinedBy.contains(partnerId)).toList();
+
+  /// First partner to accept wins. Returns false if someone else already took it.
+  bool acceptDelivery(String orderId, String partnerId) {
+    final o = orders.where((x) => x.id == orderId).firstOrNull;
+    final p = partner(partnerId);
+    if (o == null || p == null || o.partnerId != null || o.status != OS.packed) return false;
+    o.partnerId = partnerId;
+    FirebaseService.set('orders', o.id, o.toMap());
+    _notify(o.customerPhone, 'Delivery partner assigned 🛵', '${p.name} accepted your order #${o.id} and will pick it up shortly.');
+    _notify('staff', 'Rider accepted', '${p.name} accepted #${o.id}');
+    _changed();
+    return true;
+  }
+
+  void declineDelivery(String orderId, String partnerId) {
+    final o = orders.where((x) => x.id == orderId).firstOrNull;
+    final p = partner(partnerId);
+    if (o == null || p == null || o.partnerId != null) return;
+    if (!o.declinedBy.contains(partnerId)) o.declinedBy.add(partnerId);
+    FirebaseService.set('orders', o.id, o.toMap());
+    _notify('staff', 'Rider declined', '${p.name} declined #${o.id}');
+    final active = partners.where((x) => x.active).map((x) => x.id);
+    if (active.isNotEmpty && active.every(o.declinedBy.contains)) {
+      _notify('staff', 'All riders declined #${o.id}', 'Open the order and assign a rider manually.');
+    }
+    _changed();
+  }
+
+  /// Owner/staff fallback when every rider declined.
   void assignPartner(String orderId, String partnerId) {
     final o = orders.where((x) => x.id == orderId).firstOrNull;
     if (o == null) return;
     o.partnerId = partnerId;
     FirebaseService.set('orders', o.id, o.toMap());
-    _notify('delivery:$partnerId', 'New delivery assigned', 'Order #${o.id} → ${o.address.area}');
+    _notify('delivery:$partnerId', 'Delivery assigned to you', 'Order #${o.id} → ${o.address.area}');
+    _notify(o.customerPhone, 'Delivery partner assigned 🛵', '${partner(partnerId)?.name ?? 'A rider'} will deliver your order #${o.id}.');
     _changed();
   }
 
-  // ------------------------------------------------------------------ notices
-  String get audience {
-    final s = session;
-    if (s == null) return '';
-    if (s.role == 'owner' || s.role == 'staff') return 'staff';
-    if (s.role == 'delivery') return 'delivery:${s.id}';
-    return s.id;
+  DateTime _lastRiderWrite = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Rider's live position (written at most every ~12 s).
+  void updateRiderLocation(String orderId, double lat, double lng) {
+    final o = orders.where((x) => x.id == orderId).firstOrNull;
+    if (o == null) return;
+    o.riderLat = lat; o.riderLng = lng; o.riderAt = DateTime.now().millisecondsSinceEpoch;
+    if (DateTime.now().difference(_lastRiderWrite).inSeconds < 12) { notifyListeners(); return; }
+    _lastRiderWrite = DateTime.now();
+    FirebaseService.set('orders', o.id, o.toMap());
+    _save();
+    notifyListeners();
   }
 
-  List<Notice> get myNotices => notices.where((n) => n.audience == audience).toList();
-  int get unread => myNotices.where((n) => !n.read).length;
+  /// Distance in km between two points, or null if either is unknown.
+  double? kmBetween(double? aLat, double? aLng, double? bLat, double? bLng) =>
+      (aLat == null || aLng == null || bLat == null || bLng == null) ? null : LocationService.km(aLat, aLng, bLat, bLng);
+
+  // ------------------------------------------------------------------ notices
+  Set<String> get audiences {
+    final s = session;
+    if (s == null) return {};
+    return switch (s.role) {
+      'owner' || 'staff' => {'staff'},
+      'delivery' => {'delivery:${s.id}', 'delivery'},
+      _ => {s.id, 'customers'},
+    };
+  }
+
+  List<Notice> get myNotices => (notices.where((n) => audiences.contains(n.audience)).toList()..sort((a, b) => b.at.compareTo(a.at)));
+  bool isRead(Notice n) => n.read || readIds.contains(n.id);
+  int get unread => myNotices.where((n) => !isRead(n)).length;
 
   void markAllRead() {
-    for (final n in myNotices) { n.read = true; }
+    for (final n in myNotices) { readIds.add(n.id); }
     _changed();
   }
 

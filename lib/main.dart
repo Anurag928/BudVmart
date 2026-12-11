@@ -9,6 +9,8 @@ import 'screens/customer/customer_shell.dart';
 import 'screens/delivery/delivery_shell.dart';
 import 'screens/owner/owner_shell.dart';
 import 'screens/staff/staff_shell.dart';
+import 'widgets/common.dart';
+import 'widgets/connectivity_gate.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +23,9 @@ class BudvMartApp extends StatelessWidget {
   const BudvMartApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'BudvMart', debugShowCheckedModeBanner: false, theme: buildTheme(), home: const Root());
+        title: 'BudvMart', debugShowCheckedModeBanner: false, theme: buildTheme(), home: const Root(),
+        // The whole app needs internet: this blocks every screen until a real connection exists.
+        builder: (context, child) => ConnectivityGate(child: child ?? const SizedBox.shrink()));
 }
 
 class Root extends StatelessWidget {
@@ -54,17 +58,16 @@ class Splash extends StatelessWidget {
   const Splash({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(gradient: C.hero),
-          child: Center(
+        body: Stack(fit: StackFit.expand, children: [
+          const AppImage('assets/img/hero.jpg'),
+          Container(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [C.leaf950.withOpacity(.7), C.leaf950.withOpacity(.92)]))),
+          Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('🌿', style: TextStyle(fontSize: 72)).animate().scale(duration: 700.ms, curve: Curves.elasticOut),
-              const SizedBox(height: 12),
-              Text('BudvMart', style: display(38, color: Colors.white)).animate().fadeIn(delay: 250.ms).slideY(begin: .3),
-              const SizedBox(height: 4),
-              Text('Fresh market · direct to door', style: body(13, color: Colors.white70)).animate().fadeIn(delay: 500.ms),
+              Text('BudvMart', style: display(46, color: Colors.white)).animate().fadeIn(delay: 150.ms).slideY(begin: .3),
+              const SizedBox(height: 6),
+              Text('Fresh market · direct to door', style: body(13.5, color: Colors.white70)).animate().fadeIn(delay: 450.ms),
             ]),
           ),
-        ),
+        ]),
       );
 }

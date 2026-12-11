@@ -78,19 +78,16 @@ class _SignInScreenState extends State<SignInScreen> {
             width: double.infinity,
             padding: EdgeInsets.fromLTRB(24, MediaQuery.of(context).padding.top + 28, 24, 56),
             decoration: const BoxDecoration(
-              gradient: C.hero,
+              image: DecorationImage(image: AssetImage('assets/img/hero.jpg'), fit: BoxFit.cover),
               borderRadius: BorderRadius.vertical(bottom: Radius.circular(44)),
             ),
+            foregroundDecoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [C.leaf950.withOpacity(.55), C.leaf900.withOpacity(.9)]),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(44)),
+            ),
             child: Stack(children: [
-              Positioned(right: -30, top: -20, child: Text('🥬', style: const TextStyle(fontSize: 120))
-                  .animate(onPlay: (a) => a.repeat(reverse: true)).rotate(begin: -.03, end: .03, duration: 3.seconds).moveY(begin: -6, end: 6, duration: 3.seconds)),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.white.withOpacity(.14), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white24)),
-                  child: const Text('🌿', style: TextStyle(fontSize: 30)),
-                ).animate().scale(duration: 600.ms, curve: Curves.elasticOut),
-                const SizedBox(height: 18),
+                const SizedBox(height: 40),
                 Text('BudvMart', style: display(42, color: Colors.white)).animate().fadeIn(delay: 150.ms).slideX(begin: -.1),
                 const SizedBox(height: 6),
                 Text('Picked this morning. Groceries, fruits,\nvegetables and flowers in one app.', style: body(14, color: Colors.white70))

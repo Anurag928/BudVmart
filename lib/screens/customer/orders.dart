@@ -49,7 +49,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           ),
           Expanded(
             child: list.isEmpty
-                ? EmptyState(active ? '📦' : '🧾', active ? 'No active orders' : 'No past orders yet',
+                ? EmptyState('', active ? 'No active orders' : 'No past orders yet', image: 'assets/img/cat_fruits.jpg',
                     hint: 'Orders you place will show up here.', action: active ? GButton('Shop now', expand: false, onTap: () => shellTab.value = 0) : null)
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), itemCount: list.length, separatorBuilder: (_, __) => const SizedBox(height: 12),
@@ -69,7 +69,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           ]),
           const SizedBox(height: 10),
           Row(children: [
-            for (final it in o.items.take(5)) Padding(padding: const EdgeInsets.only(right: 4), child: Text(it.emoji, style: const TextStyle(fontSize: 24))),
+            for (final it in o.items.take(5)) Padding(padding: const EdgeInsets.only(right: 6), child: PhotoThumb(context.read<AppState>().imageOf(it), size: 42, radius: 13, emoji: it.emoji)),
             if (o.items.length > 5) Text('+${o.items.length - 5}', style: body(12, color: C.soft)),
           ]),
           const SizedBox(height: 10),
@@ -105,8 +105,7 @@ class OrderDetailScreen extends StatelessWidget {
                 Text(cancelled ? 'Refunds (if any) are processed in 3–5 days.' : o.status == OS.delivered ? 'Enjoy your fresh picks!' : 'Arriving · ${o.slot}', style: body(13, color: Colors.white70)),
               ]),
             ),
-            Text(cancelled ? '😔' : ['🧾', '✅', '📦', '🛵', '🎉'][stage.clamp(0, 4)], style: const TextStyle(fontSize: 54))
-                .animate(onPlay: (c) => c.repeat(reverse: true)).moveY(begin: -4, end: 4, duration: 1.6.seconds, curve: Curves.easeInOut),
+            if (o.items.isNotEmpty) PhotoThumb(s.imageOf(o.items.first), size: 68, radius: 22, emoji: o.items.first.emoji),
           ]),
         ).animate().fadeIn().slideY(begin: .1),
         const SizedBox(height: 18),
@@ -115,7 +114,7 @@ class OrderDetailScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Panel(
             child: Row(children: [
-              Container(width: 48, height: 48, alignment: Alignment.center, decoration: const BoxDecoration(color: C.leaf100, shape: BoxShape.circle), child: const Text('🛵', style: TextStyle(fontSize: 24))),
+              ClipOval(child: SizedBox(width: 48, height: 48, child: AppImage('assets/img/delivery.jpg'))),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(partner.name, style: body(15, w: FontWeight.w800)), Text('${partner.vehicle} · ⭐ ${partner.rating}', style: body(12, color: C.soft)),
@@ -127,6 +126,10 @@ class OrderDetailScreen extends StatelessWidget {
             ]),
           ).rise(2),
         ],
+        if (o.status == OS.out) ...[
+          const SizedBox(height: 12),
+          _liveCard(s, o),
+        ],
         const SectionTitle('Items'),
         Panel(
           child: Column(children: [
@@ -134,7 +137,7 @@ class OrderDetailScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(children: [
-                  Text(it.emoji, style: const TextStyle(fontSize: 26)), const SizedBox(width: 12),
+                  PhotoThumb(s.imageOf(it), size: 48, radius: 14, emoji: it.emoji), const SizedBox(width: 12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(it.name, style: body(14, w: FontWeight.w800)), Text('${it.tier} × ${it.count}', style: body(12, color: C.soft)),
                   ])),
@@ -167,6 +170,25 @@ class OrderDetailScreen extends StatelessWidget {
           }),
       ]),
     );
+  }
+
+  Widget _liveCard(AppState s, Order o) {
+    final has = o.riderLat != null && o.riderLng != null;
+    final km = s.kmBetween(o.riderLat, o.riderLng, o.address.lat, o.address.lng);
+    return Panel(
+      color: C.leaf50,
+      child: Row(children: [
+        const Icon(Icons.my_location_rounded, color: C.leaf600), const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Live tracking', style: body(14.5, w: FontWeight.w800)),
+          Text(has ? 'Rider seen ${ago(o.riderAt)}${km == null ? '' : ' · ${km.toStringAsFixed(1)} km away'}' : 'Waiting for the rider\'s location…', style: body(12.5, color: C.soft)),
+        ])),
+        if (has) Press(
+          onTap: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${o.riderLat},${o.riderLng}'), mode: LaunchMode.externalApplication),
+          child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(14)), child: Text('Map', style: body(12.5, w: FontWeight.w800, color: Colors.white))),
+        ),
+      ]),
+    ).rise(2);
   }
 
   Widget _r(String a, String b, {bool bold = false}) => Padding(

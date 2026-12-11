@@ -1,0 +1,41 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+/// System (status-bar) notifications. They fire while the app is open or still alive in the
+/// background. Notifications when the app is fully closed need Firebase Cloud Messaging plus a server.
+class NotificationService {
+  static final _plugin = FlutterLocalNotificationsPlugin();
+  static bool _ready = false;
+
+  static Future<void> init() async {
+    try {
+      const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+      await _plugin.initialize(const InitializationSettings(android: android));
+      _ready = true;
+    } catch (_) {
+      _ready = false;
+    }
+  }
+
+  /// Android 13+ asks the user to allow notifications.
+  static Future<void> requestPermission() async {
+    try {
+      await _plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+    } catch (_) {}
+  }
+
+  static Future<void> show(String id, String title, String body) async {
+    if (!_ready) return;
+    try {
+      const details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'budvmart_updates', 'Orders & offers',
+          channelDescription: 'Order updates, delivery requests and new arrivals',
+          importance: Importance.high, priority: Priority.high,
+        ),
+      );
+      await _plugin.show(id.hashCode & 0x7fffffff, title, body, details);
+    } catch (_) {}
+  }
+}

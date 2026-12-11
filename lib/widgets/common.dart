@@ -230,21 +230,72 @@ class StatusChip extends StatelessWidget {
 }
 
 class EmptyState extends StatelessWidget {
-  final String emoji, title, hint; final Widget? action;
-  const EmptyState(this.emoji, this.title, {super.key, this.hint = '', this.action});
+  final String emoji, title, hint, image; final Widget? action;
+  const EmptyState(this.emoji, this.title, {super.key, this.hint = '', this.action, this.image = ''});
   @override
   Widget build(BuildContext context) => Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(emoji, style: const TextStyle(fontSize: 64))
-                .animate(onPlay: (c) => c.repeat(reverse: true)).moveY(begin: -6, end: 6, duration: 1800.ms, curve: Curves.easeInOut),
+            if (image.isNotEmpty)
+              ClipRRect(borderRadius: BorderRadius.circular(28), child: SizedBox(width: 150, height: 120, child: AppImage(image)))
+                  .animate().fadeIn(duration: 500.ms).scale(begin: const Offset(.92, .92), curve: Curves.easeOutBack)
+            else
+              Text(emoji, style: const TextStyle(fontSize: 64))
+                  .animate(onPlay: (c) => c.repeat(reverse: true)).moveY(begin: -6, end: 6, duration: 1800.ms, curve: Curves.easeInOut),
             const SizedBox(height: 12),
             Text(title, style: display(22), textAlign: TextAlign.center),
             if (hint.isNotEmpty) ...[const SizedBox(height: 6), Text(hint, style: body(13.5, color: C.soft), textAlign: TextAlign.center)],
             if (action != null) ...[const SizedBox(height: 18), action!],
           ]),
         ),
+      );
+}
+
+// ---------------------------------------------------------------- photos
+/// Shows a photo from the app bundle (assets/...), the web (http...) or the phone (file path).
+class AppImage extends StatelessWidget {
+  final String src; final BoxFit fit; final Widget? fallback;
+  const AppImage(this.src, {super.key, this.fit = BoxFit.cover, this.fallback});
+
+  @override
+  Widget build(BuildContext context) {
+    final fb = fallback ?? const ColoredBox(color: C.leaf100);
+    if (src.isEmpty) return fb;
+    Widget fade(BuildContext _, Widget child, int? frame, bool sync) => sync
+        ? child
+        : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 350), curve: Curves.easeOut, child: child);
+    Widget err(BuildContext _, Object __, StackTrace? ___) => fb;
+    if (src.startsWith('http')) {
+      return Image.network(src, fit: fit, width: double.infinity, height: double.infinity, frameBuilder: fade, errorBuilder: err, gaplessPlayback: true);
+    }
+    if (src.startsWith('assets/')) {
+      return Image.asset(src, fit: fit, width: double.infinity, height: double.infinity, frameBuilder: fade, errorBuilder: err, gaplessPlayback: true);
+    }
+    return Image.file(File(src), fit: fit, width: double.infinity, height: double.infinity, frameBuilder: fade, errorBuilder: err, gaplessPlayback: true);
+  }
+}
+
+/// Photo with a soft dark gradient at the bottom so white text stays readable on top of it.
+class Scrim extends StatelessWidget {
+  final double strength;
+  const Scrim({super.key, this.strength = .55});
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Colors.transparent, C.leaf950.withOpacity(strength)], stops: const [.35, 1])),
+        child: const SizedBox.expand(),
+      );
+}
+
+/// Square thumbnail of a photo (used in lists).
+class PhotoThumb extends StatelessWidget {
+  final String src; final double size, radius; final String emoji;
+  const PhotoThumb(this.src, {super.key, this.size = 44, this.radius = 12, this.emoji = ''});
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: SizedBox(width: size, height: size, child: AppImage(src, fallback: Container(color: C.leaf100, alignment: Alignment.center, child: Text(emoji, style: TextStyle(fontSize: size * .5))))),
       );
 }
 
@@ -261,15 +312,8 @@ class ProductVisual extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = _grad[product.category] ?? const [C.leaf100, C.leaf300];
-    Widget inner;
     final img = product.image;
-    if (img != null && img.isNotEmpty) {
-      inner = img.startsWith('http')
-          ? Image.network(img, fit: BoxFit.cover, width: double.infinity, height: double.infinity, errorBuilder: (_, __, ___) => _emoji())
-          : Image.file(File(img), fit: BoxFit.cover, width: double.infinity, height: double.infinity, errorBuilder: (_, __, ___) => _emoji());
-    } else {
-      inner = _emoji();
-    }
+    final hasImg = img != null && img.isNotEmpty;
     final box = Container(
       width: size, height: size,
       decoration: BoxDecoration(
@@ -277,10 +321,12 @@ class ProductVisual extends StatelessWidget {
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: g),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Stack(fit: StackFit.expand, children: [
-        Positioned(right: -18, top: -18, child: Container(width: 70, height: 70, decoration: BoxDecoration(color: Colors.white.withOpacity(.35), shape: BoxShape.circle))),
-        inner,
-      ]),
+      child: hasImg
+          ? AppImage(img, fallback: _emoji())
+          : Stack(fit: StackFit.expand, children: [
+              Positioned(right: -18, top: -18, child: Container(width: 70, height: 70, decoration: BoxDecoration(color: Colors.white.withOpacity(.35), shape: BoxShape.circle))),
+              _emoji(),
+            ]),
     );
     return hero ? Hero(tag: 'product-${product.id}', child: box) : box;
   }
@@ -311,6 +357,8 @@ extension Rise on Widget {
 }
 
 // ---------------------------------------------------------------- confetti
+/// Paper pieces fall once, land on the bottom edge and stay there. The controller stops at the end,
+/// so nothing keeps animating (or repainting) afterwards.
 class Confetti extends StatefulWidget {
   const Confetti({super.key});
   @override
@@ -318,16 +366,21 @@ class Confetti extends StatefulWidget {
 }
 
 class _ConfettiState extends State<Confetti> with SingleTickerProviderStateMixin {
-  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 3))..forward();
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))..forward();
   final r = Random(3);
-  late final List<List<double>> bits = List.generate(60, (i) => <double>[r.nextDouble(), r.nextDouble() * .4, r.nextDouble() * 2 * pi, .6 + r.nextDouble() * .8, r.nextInt(5).toDouble()]);
+  // x, start delay, phase, fall speed, colour, rest-spot jitter, rest angle
+  late final List<List<double>> bits = List.generate(64, (i) => <double>[
+        r.nextDouble(), r.nextDouble() * .35, r.nextDouble() * 2 * pi, .85 + r.nextDouble() * .15, r.nextInt(5).toDouble(), r.nextDouble(), r.nextDouble() * pi,
+      ]);
   @override
   void dispose() { c.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: AnimatedBuilder(
-          animation: c,
-          builder: (_, __) => CustomPaint(size: Size.infinite, painter: _ConfettiPainter(c.value, bits)),
+        child: RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: c,
+            builder: (_, __) => CustomPaint(size: Size.infinite, painter: _ConfettiPainter(c.value, bits)),
+          ),
         ),
       );
 }
@@ -341,12 +394,15 @@ class _ConfettiPainter extends CustomPainter {
     for (final b in bits) {
       final p = ((t - b[1]) / (1 - b[1])).clamp(0.0, 1.0);
       if (p <= 0) continue;
-      final x = b[0] * s.width + sin(p * 6 + b[2]) * 24;
-      final y = -20 + p * (s.height + 40) * b[3].clamp(.6, 1.2);
+      final fall = Curves.easeIn.transform((p / b[3]).clamp(0.0, 1.0));
+      final landed = fall >= 1;
+      final restY = s.height - 8 - b[5] * 26;       // lands in a thin pile along the bottom
+      final x = b[0] * s.width + (landed ? 0 : sin(fall * 6 + b[2]) * 22 * (1 - fall));
+      final y = -20 + fall * (restY + 20);
       canvas.save();
       canvas.translate(x, y);
-      canvas.rotate(p * 8 + b[2]);
-      final paint = Paint()..color = colors[b[4].toInt()].withOpacity((1 - p * .6).clamp(0, 1));
+      canvas.rotate(landed ? b[6] : fall * 8 + b[2]);
+      final paint = Paint()..color = colors[b[4].toInt()];
       canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-4, -7, 8, 14), const Radius.circular(2)), paint);
       canvas.restore();
     }
