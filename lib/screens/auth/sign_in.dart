@@ -1,0 +1,190 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:provider/provider.dart';
+import '../../core/config.dart';
+import '../../core/theme.dart';
+import '../../data/app_state.dart';
+import '../../services/firebase_service.dart';
+import '../../widgets/common.dart';
+
+class SignInScreen extends StatefulWidget {
+  const SignInScreen({super.key});
+  @override
+  State<SignInScreen> createState() => _SignInScreenState();
+}
+
+class _SignInScreenState extends State<SignInScreen> {
+  static const roles = [
+    ('customer', 'Customer', Icons.shopping_bag_rounded),
+    ('owner', 'Owner', Icons.storefront_rounded),
+    ('staff', 'Staff', Icons.badge_rounded),
+    ('delivery', 'Delivery', Icons.two_wheeler_rounded),
+  ];
+  String role = 'customer';
+  final id = TextEditingController(), secret = TextEditingController(), name = TextEditingController();
+  bool otpSent = false, busy = false;
+  String? error;
+
+  @override
+  void dispose() { id.dispose(); secret.dispose(); name.dispose(); super.dispose(); }
+
+  void pick(String r) => setState(() {
+        role = r; error = null; otpSent = false; id.clear(); secret.clear();
+      });
+
+  Future<void> submit() async {
+    final s = context.read<AppState>();
+    setState(() { busy = true; error = null; });
+    String? err;
+    try {
+      switch (role) {
+        case 'customer':
+          final phone = id.text.replaceAll(' ', '');
+          if (phone.length != 10) { err = 'Enter a valid 10-digit mobile number'; break; }
+          if (!otpSent) {
+            if (FirebaseService.enabled) await FirebaseService.sendOtp(phone);
+            setState(() => otpSent = true);
+            if (mounted) toast(context, FirebaseService.enabled ? 'OTP sent via SMS' : 'Demo mode · use OTP ${Config.demoOtp}');
+          } else {
+            err = await s.signInCustomer(phone, secret.text, name: name.text);
+          }
+        case 'owner':
+          err = await s.signInOwner(id.text, secret.text);
+        case 'staff':
+          err = s.signInStaff(id.text, secret.text);
+        default:
+          err = s.signInPartner(id.text.replaceAll(' ', ''), secret.text);
+      }
+    } catch (e) { err = e.toString(); }
+    if (mounted) setState(() { busy = false; error = err; });
+  }
+
+  ({String title, String sub, String label, IconData icon, TextInputType type, String hint, String secretLabel, String cta, bool phone}) get cfg => switch (role) {
+        'owner' => (title: 'Owner control', sub: 'Store, pricing, analytics & staff', label: 'Owner email', icon: Icons.admin_panel_settings_rounded, type: TextInputType.emailAddress, hint: 'owner@budvmart.in', secretLabel: 'Password', cta: 'Sign in as Owner', phone: false),
+        'staff' => (title: 'Staff operations', sub: 'Assigned orders, stock & product updates', label: 'Employee ID', icon: Icons.badge_rounded, type: TextInputType.text, hint: 'BM-STF-04', secretLabel: 'PIN', cta: 'Sign in as Staff', phone: false),
+        'delivery' => (title: 'Delivery partner', sub: 'Routes, pickups & deliveries', label: 'Partner mobile', icon: Icons.two_wheeler_rounded, type: TextInputType.phone, hint: '98450 11223', secretLabel: 'Partner PIN', cta: 'Start delivery shift', phone: true),
+        _ => (title: 'Welcome back', sub: 'Sign in with your mobile number to shop', label: 'Mobile number', icon: Icons.call_rounded, type: TextInputType.phone, hint: '98765 43210', secretLabel: '6-digit OTP', cta: otpSent ? 'Verify & continue' : 'Send OTP', phone: true),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = cfg;
+    final needsSecret = role != 'customer' || otpSent;
+    return Scaffold(
+      body: SingleChildScrollView(
+        padding: EdgeInsets.zero,
+        child: Column(children: [
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(24, MediaQuery.of(context).padding.top + 28, 24, 56),
+            decoration: const BoxDecoration(
+              gradient: C.hero,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(44)),
+            ),
+            child: Stack(children: [
+              Positioned(right: -30, top: -20, child: Text('🥬', style: const TextStyle(fontSize: 120))
+                  .animate(onPlay: (a) => a.repeat(reverse: true)).rotate(begin: -.03, end: .03, duration: 3.seconds).moveY(begin: -6, end: 6, duration: 3.seconds)),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.white.withOpacity(.14), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white24)),
+                  child: const Text('🌿', style: TextStyle(fontSize: 30)),
+                ).animate().scale(duration: 600.ms, curve: Curves.elasticOut),
+                const SizedBox(height: 18),
+                Text('BudvMart', style: display(42, color: Colors.white)).animate().fadeIn(delay: 150.ms).slideX(begin: -.1),
+                const SizedBox(height: 6),
+                Text('Picked this morning. Groceries, fruits,\nvegetables and flowers in one app.', style: body(14, color: Colors.white70))
+                    .animate().fadeIn(delay: 300.ms),
+              ]),
+            ]),
+          ),
+          Transform.translate(
+            offset: const Offset(0, -30),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Column(children: [
+                Panel(
+                  padding: const EdgeInsets.all(20),
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      _roleBar(),
+                      const SizedBox(height: 22),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        child: Column(key: ValueKey('$role$otpSent'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(c.title, style: display(26)),
+                          const SizedBox(height: 4),
+                          Text(c.sub, style: body(13, color: C.soft)),
+                          const SizedBox(height: 20),
+                          if (role == 'customer' && otpSent) Field('Your name (optional)', ctrl: name, hint: 'Priya'),
+                          Field(c.label, ctrl: id, type: c.type, hint: c.hint, prefix: c.phone ? '+91  ' : null, obscure: false),
+                          if (needsSecret)
+                            Field(c.secretLabel, ctrl: secret, hint: role == 'customer' ? '123456' : 'Enter ${c.secretLabel.toLowerCase()}',
+                                type: role == 'owner' || role == 'customer' && !otpSent ? TextInputType.text : TextInputType.number,
+                                obscure: role != 'customer'),
+                        ]),
+                      ),
+                      if (error != null)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12), padding: const EdgeInsets.all(12), width: double.infinity,
+                          decoration: BoxDecoration(color: C.petal.withOpacity(.1), borderRadius: BorderRadius.circular(14)),
+                          child: Text(error!, style: body(13, w: FontWeight.w700, color: C.petal)),
+                        ).animate().shake(hz: 4, duration: 400.ms),
+                      GButton(c.cta, onTap: submit, loading: busy, icon: Icons.arrow_forward_rounded),
+                    ]),
+                  ),
+                ).animate().fadeIn(delay: 200.ms, duration: 500.ms).slideY(begin: .08),
+                const SizedBox(height: 16),
+                if (!FirebaseService.enabled)
+                  Panel(
+                    color: C.marigold.withOpacity(.16),
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [const Icon(Icons.science_rounded, size: 16, color: Color(0xFF8A5A00)), const SizedBox(width: 6),
+                        Text('DEMO MODE · Firebase not connected', style: body(11.5, w: FontWeight.w800, color: const Color(0xFF8A5A00)))]),
+                      const SizedBox(height: 8),
+                      Text('Customer: any 10-digit number · OTP ${Config.demoOtp}\nOwner: ${Config.demoOwnerEmail} / ${Config.demoOwnerPassword}\nStaff: BM-STF-04 / 4444   (or BM-STF-01 / 1111)\nDelivery: 9845011223 / 1234',
+                          style: body(12, color: const Color(0xFF6B4700))),
+                    ]),
+                  ).animate().fadeIn(delay: 500.ms),
+                const SizedBox(height: 24),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const Icon(Icons.verified_user_rounded, size: 14, color: C.mute), const SizedBox(width: 6),
+                  Text('Role-verified access · BudvMart', style: body(12, color: C.mute)),
+                ]),
+                const SizedBox(height: 20),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _roleBar() => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: C.leaf50, borderRadius: BorderRadius.circular(18)),
+        child: Row(children: [
+          for (final r in roles)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => pick(r.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: role == r.$1 ? C.leaf600 : Colors.transparent, borderRadius: BorderRadius.circular(14),
+                    boxShadow: role == r.$1 ? [BoxShadow(color: C.leaf600.withOpacity(.35), blurRadius: 14, offset: const Offset(0, 6), spreadRadius: -4)] : null,
+                  ),
+                  child: Column(children: [
+                    Icon(r.$3, size: 20, color: role == r.$1 ? Colors.white : C.soft),
+                    const SizedBox(height: 3),
+                    Text(r.$2, style: body(11, w: FontWeight.w800, color: role == r.$1 ? Colors.white : C.soft)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      );
+}
