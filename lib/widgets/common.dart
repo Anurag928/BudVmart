@@ -320,7 +320,7 @@ class Confetti extends StatefulWidget {
 class _ConfettiState extends State<Confetti> with SingleTickerProviderStateMixin {
   late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 3))..forward();
   final r = Random(3);
-  late final bits = List.generate(60, (i) => [r.nextDouble(), r.nextDouble() * .4, r.nextDouble() * 2 * pi, .6 + r.nextDouble() * .8, r.nextInt(5)]);
+  late final List<List<double>> bits = List.generate(60, (i) => <double>[r.nextDouble(), r.nextDouble() * .4, r.nextDouble() * 2 * pi, .6 + r.nextDouble() * .8, r.nextInt(5).toDouble()]);
   @override
   void dispose() { c.dispose(); super.dispose(); }
   @override

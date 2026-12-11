@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
-import '../../models/models.dart';
 import '../../widgets/common.dart';
 
 class AnalyticsScreen extends StatelessWidget {

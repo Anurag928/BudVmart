@@ -51,13 +51,13 @@ class Product {
       );
 }
 
-class Category {
+class ShopCategory {
   String slug, name, emoji, blurb;
   int from, to;
-  Category(this.slug, this.name, this.emoji, this.blurb, this.from, this.to);
+  ShopCategory(this.slug, this.name, this.emoji, this.blurb, this.from, this.to);
   Map<String, dynamic> toMap() => {'slug': slug, 'name': name, 'emoji': emoji, 'blurb': blurb, 'from': from, 'to': to};
-  factory Category.fromMap(Map m) =>
-      Category(m['slug'], m['name'], m['emoji'], m['blurb'] ?? '', _n(m['from'], 0xFFA9EABC), _n(m['to'], 0xFF3FC070));
+  factory ShopCategory.fromMap(Map m) =>
+      ShopCategory(m['slug'], m['name'], m['emoji'], m['blurb'] ?? '', _n(m['from'], 0xFFA9EABC), _n(m['to'], 0xFF3FC070));
 }
 
 class CartLine {

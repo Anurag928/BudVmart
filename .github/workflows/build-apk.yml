@@ -40,6 +40,8 @@ jobs:
           open(p, "w").write(s)
           PY
 
+      - run: rm -rf test
+
       - run: flutter pub get
 
       - name: Analyze

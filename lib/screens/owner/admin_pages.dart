@@ -41,7 +41,7 @@ class CategoriesAdminScreen extends StatelessWidget {
     );
   }
 
-  void _edit(BuildContext context, AppState s, Category? c) {
+  void _edit(BuildContext context, AppState s, ShopCategory? c) {
     final name = TextEditingController(text: c?.name), emoji = TextEditingController(text: c?.emoji ?? '🛒'), blurb = TextEditingController(text: c?.blurb);
     var g = 0;
     showSheet(context, c == null ? 'New category' : 'Edit category', (ctx) => StatefulBuilder(builder: (ctx, set) => Column(children: [
@@ -63,7 +63,7 @@ class CategoriesAdminScreen extends StatelessWidget {
         Expanded(flex: 2, child: GButton('Save', icon: Icons.check_rounded, onTap: () {
           if (name.text.trim().isEmpty) return;
           final slug = c?.slug ?? name.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
-          s.saveCategory(Category(slug, name.text.trim(), emoji.text.trim(), blurb.text.trim(), _gradients[g].$1 + 0, _gradients[g].$2 + 0));
+          s.saveCategory(ShopCategory(slug, name.text.trim(), emoji.text.trim(), blurb.text.trim(), _gradients[g].$1 + 0, _gradients[g].$2 + 0));
           Navigator.pop(ctx);
         })),
       ]),

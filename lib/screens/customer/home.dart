@@ -223,7 +223,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
 }
 
 class CategoryTile extends StatelessWidget {
-  final Category c;
+  final ShopCategory c;
   const CategoryTile(this.c, {super.key});
   @override
   Widget build(BuildContext context) => Press(

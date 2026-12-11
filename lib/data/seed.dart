@@ -6,13 +6,13 @@ List<Tier> _kg(int perKg) => [
       Tier('750g', .75, (perKg * .75).round()), Tier('1kg', 1, perKg),
     ];
 
-List<Category> seedCategories() => [
-      Category('vegetables', 'Vegetables', '🥬', 'From 250g', 0xFFA9EABC, 0xFF3FC070),
-      Category('fruits', 'Fruits', '🥭', 'From 500g', 0xFFFFE49A, 0xFFFFBE3B),
-      Category('flowers', 'Flowers', '🌹', 'From 50g', 0xFFFFC2CE, 0xFFFF7A93),
-      Category('groceries', 'Groceries', '🍚', 'Daily packs', 0xFFF3DFB6, 0xFFD9A85B),
-      Category('juices', 'Juices', '🧃', 'Cold pressed', 0xFFFFD3A6, 0xFFFF9A4D),
-      Category('dairy', 'Dairy', '🥛', 'Morning milk', 0xFFE4F0FF, 0xFF9CC4F5),
+List<ShopCategory> seedCategories() => [
+      ShopCategory('vegetables', 'Vegetables', '🥬', 'From 250g', 0xFFA9EABC, 0xFF3FC070),
+      ShopCategory('fruits', 'Fruits', '🥭', 'From 500g', 0xFFFFE49A, 0xFFFFBE3B),
+      ShopCategory('flowers', 'Flowers', '🌹', 'From 50g', 0xFFFFC2CE, 0xFFFF7A93),
+      ShopCategory('groceries', 'Groceries', '🍚', 'Daily packs', 0xFFF3DFB6, 0xFFD9A85B),
+      ShopCategory('juices', 'Juices', '🧃', 'Cold pressed', 0xFFFFD3A6, 0xFFFF9A4D),
+      ShopCategory('dairy', 'Dairy', '🥛', 'Morning milk', 0xFFE4F0FF, 0xFF9CC4F5),
     ];
 
 List<Product> seedProducts() => [

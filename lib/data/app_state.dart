@@ -22,7 +22,7 @@ class AppState extends ChangeNotifier {
   bool ready = false;
   Session? session;
   List<Product> products = [];
-  List<Category> categories = [];
+  List<ShopCategory> categories = [];
   List<Order> orders = [];
   List<Staff> staff = [];
   List<Partner> partners = [];
@@ -60,7 +60,7 @@ class AppState extends ChangeNotifier {
 
   void _load(Map m) {
     List<T> l<T>(String k, T Function(Map) f) => ((m[k] ?? []) as List).map((e) => f(e as Map)).toList();
-    products = l('products', Product.fromMap); categories = l('categories', Category.fromMap);
+    products = l('products', Product.fromMap); categories = l('categories', ShopCategory.fromMap);
     orders = l('orders', Order.fromMap); staff = l('staff', Staff.fromMap); partners = l('partners', Partner.fromMap);
     banners = l('banners', PromoBanner.fromMap); notices = l('notices', Notice.fromMap); cart = l('cart', CartLine.fromMap);
     if (m['settings'] != null) settings = Settings.fromMap(m['settings']);
@@ -96,7 +96,7 @@ class AppState extends ChangeNotifier {
       });
     }
     bind<Product>('products', products, (e) => e.id, (e) => e.toMap(), Product.fromMap, (v) => products = v);
-    bind<Category>('categories', categories, (e) => e.slug, (e) => e.toMap(), Category.fromMap, (v) => categories = v);
+    bind<ShopCategory>('categories', categories, (e) => e.slug, (e) => e.toMap(), ShopCategory.fromMap, (v) => categories = v);
     bind<PromoBanner>('banners', banners, (e) => e.id, (e) => e.toMap(), PromoBanner.fromMap, (v) => banners = v);
     bind<Staff>('staff', staff, (e) => e.id, (e) => e.toMap(), Staff.fromMap, (v) => staff = v);
     bind<Partner>('partners', partners, (e) => e.id, (e) => e.toMap(), Partner.fromMap, (v) => partners = v);
@@ -171,7 +171,7 @@ class AppState extends ChangeNotifier {
 
   // ------------------------------------------------------------------ catalog queries
   Product? product(String id) => products.where((p) => p.id == id).firstOrNull;
-  Category? category(String slug) => categories.where((c) => c.slug == slug).firstOrNull;
+  ShopCategory? category(String slug) => categories.where((c) => c.slug == slug).firstOrNull;
   List<Product> get shelf => products.where((p) => p.available).toList();
   List<Product> inCategory(String slug) => shelf.where((p) => p.category == slug).toList();
   List<Product> get lowStock => products.where((p) => p.low).toList()..sort((a, b) => a.stock.compareTo(b.stock));
@@ -244,7 +244,7 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
-  void saveCategory(Category c) {
+  void saveCategory(ShopCategory c) {
     final i = categories.indexWhere((x) => x.slug == c.slug);
     i >= 0 ? categories[i] = c : categories.add(c);
     FirebaseService.set('categories', c.slug, c.toMap());

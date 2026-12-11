@@ -18,7 +18,7 @@ class OwnerShell extends StatelessWidget {
       NavTab('Orders', Icons.receipt_long_outlined, Icons.receipt_long_rounded, () => const OrdersManager(),
           badge: () => s.orders.where((o) => o.status == 'placed').length),
       NavTab('Products', Icons.inventory_2_outlined, Icons.inventory_2_rounded, () => const ProductsScreen()),
-      NavTab('Analytics', Icons.monitoring_outlined, Icons.monitoring_rounded, () => const AnalyticsScreen()),
+      NavTab('Analytics', Icons.insights_outlined, Icons.insights_rounded, () => const AnalyticsScreen()),
       NavTab('More', Icons.menu_rounded, Icons.menu_open_rounded, () => const MoreScreen()),
     ]);
   }
