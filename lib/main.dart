@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'core/theme.dart';
 import 'data/app_state.dart';
+import 'screens/auth/onboarding.dart';
 import 'screens/auth/sign_in.dart';
 import 'screens/customer/customer_shell.dart';
 import 'screens/delivery/delivery_shell.dart';
@@ -43,13 +44,13 @@ class Root extends StatelessWidget {
         'owner' => const OwnerShell(),
         'staff' => const StaffShell(),
         'delivery' => const DeliveryShell(),
-        _ => const CustomerShell(),
+        _ => s.needsOnboarding ? const OnboardingScreen() : const CustomerShell(),
       };
     }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 450),
       switchInCurve: Curves.easeOutCubic,
-      child: KeyedSubtree(key: ValueKey('${s.ready}-${s.session?.role}-${s.session?.id}'), child: page),
+      child: KeyedSubtree(key: ValueKey('${s.ready}-${s.session?.role}-${s.session?.id}-${s.needsOnboarding}'), child: page),
     );
   }
 }

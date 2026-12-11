@@ -37,6 +37,7 @@ class AppState extends ChangeNotifier {
   String customerName = 'Guest';
   Set<String> readIds = {};
   Set<String> notifiedIds = {};
+  Set<String> onboarded = {};
   int installedAt = 0;
 
   SharedPreferences? _sp;
@@ -94,6 +95,7 @@ class AppState extends ChangeNotifier {
     wishlist = ((m['wishlist'] ?? []) as List).cast<String>();
     readIds = ((m['readIds'] ?? []) as List).cast<String>().toSet();
     notifiedIds = ((m['notifiedIds'] ?? []) as List).cast<String>().toSet();
+    onboarded = ((m['onboarded'] ?? []) as List).cast<String>().toSet();
     installedAt = (m['installedAt'] as num?)?.toInt() ?? 0;
     customerName = m['customerName'] ?? 'Guest';
   }
@@ -106,7 +108,7 @@ class AppState extends ChangeNotifier {
       'partners': partners.map((e) => e.toMap()).toList(), 'banners': banners.map((e) => e.toMap()).toList(),
       'notices': notices.take(300).map((e) => e.toMap()).toList(), 'cart': cart.map((e) => e.toMap()).toList(),
       'settings': settings.toMap(), 'address': address.toMap(), 'wishlist': wishlist, 'customerName': customerName,
-      'session': session?.toMap(), 'readIds': readIds.toList(), 'installedAt': installedAt,
+      'session': session?.toMap(), 'readIds': readIds.toList(), 'onboarded': onboarded.toList(), 'installedAt': installedAt,
       'notifiedIds': ni.length > 400 ? ni.sublist(ni.length - 400) : ni,
     }));
   }
@@ -207,6 +209,15 @@ class AppState extends ChangeNotifier {
   Future<void> signOut() async {
     await FirebaseService.signOut();
     session = null;
+    _changed();
+  }
+
+  /// A customer who has just signed up for the first time still has to give name + location.
+  bool get needsOnboarding => session?.role == 'customer' && !onboarded.contains(session!.id);
+
+  void completeOnboarding() {
+    if (session == null) return;
+    onboarded.add(session!.id);
     _changed();
   }
 
