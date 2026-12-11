@@ -38,6 +38,14 @@ jobs:
               <application'''
           s = s.replace("<application", add, 1)
           open(p, "w").write(s)
+
+          # Android lint crashes inside some plugins (tool bug); lint is not needed to build the APK.
+          import os
+          NL = chr(10)
+          for f, q in (("android/build.gradle.kts", '"'), ("android/build.gradle", "'")):
+              if os.path.exists(f):
+                  open(f, "a").write(NL + "subprojects {" + NL + "    tasks.matching { it.name.startsWith(" + q + "lint" + q + ") }.configureEach { enabled = false }" + NL + "}" + NL)
+                  break
           PY
 
       - run: rm -rf test
