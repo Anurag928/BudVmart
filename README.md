@@ -7,7 +7,7 @@ Built from the Stitch project, restyled with a fresh-market look, gradients and 
 
 ```powershell
 cd D:\BudVMart\app
-flutter create . --project-name budvmart --org in.budvmart --platforms android
+flutter create . --project-name budvmart --org com.budvmart --platforms android
 flutter pub get
 flutter run
 ```
@@ -45,7 +45,7 @@ flutter run --dart-define=CLOUDINARY_CLOUD=your_cloud_name --dart-define=CLOUDIN
 ```
 
 ### Firebase (auth + live database)
-1. Create a Firebase project, add an Android app with package `in.budvmart.budvmart`.
+1. Create a Firebase project, add an Android app with package `com.budvmart.budvmart`.
 2. Download `google-services.json` into `android/app/`.
 3. In `android/settings.gradle(.kts)` and `android/app/build.gradle(.kts)` add the Google services plugin
    (or run `dart pub global activate flutterfire_cli` then `flutterfire configure`).

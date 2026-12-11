@@ -22,7 +22,7 @@ jobs:
           cache: true
 
       - name: Generate Android project
-        run: flutter create . --project-name budvmart --org in.budvmart --platforms android
+        run: flutter create . --project-name budvmart --org com.budvmart --platforms android
 
       - name: Patch Android (minSdk, internet, link queries)
         run: |
