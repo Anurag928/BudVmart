@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
@@ -84,6 +85,7 @@ class _AddressScreenState extends State<AddressScreen> {
   late double km = s.address.distanceKm;
   late double? lat = s.address.lat, lng = s.address.lng;
   bool locating = false;
+  String? found;
 
   Future<void> useMyLocation() async {
     setState(() => locating = true);
@@ -96,7 +98,23 @@ class _AddressScreenState extends State<AddressScreen> {
     if (!mounted) return;
     setState(() => locating = false);
     if (p == null) { toast(context, 'Could not get your location. Try again outdoors.', error: true); return; }
+    // Turn the GPS point into a street address, like "use current address" in other delivery apps.
+    String street = '', locality = '', code = '';
+    try {
+      final pm = await placemarkFromCoordinates(p.latitude, p.longitude);
+      if (pm.isNotEmpty) {
+        final m = pm.first;
+        street = [m.street, m.subLocality].where((e) => e != null && e.trim().isNotEmpty).map((e) => e!.trim()).toSet().join(', ');
+        locality = (m.locality ?? m.subAdministrativeArea ?? '').trim();
+        code = (m.postalCode ?? '').trim();
+      }
+    } catch (_) {/* the GPS point is still saved if the street lookup fails */}
+    if (!mounted) return;
     setState(() {
+      if (street.isNotEmpty) line1.text = street;
+      if (locality.isNotEmpty) area.text = locality;
+      if (code.isNotEmpty) pin.text = code;
+      found = street.isEmpty && locality.isEmpty ? null : [street, locality, code].where((e) => e.isNotEmpty).join(', ');
       lat = p.latitude; lng = p.longitude;
       final st = s.settings;
       if (st.storeLat != null && st.storeLng != null) {
@@ -104,7 +122,7 @@ class _AddressScreenState extends State<AddressScreen> {
         km = (LocationService.km(st.storeLat!, st.storeLng!, p.latitude, p.longitude) * 1.3).clamp(0.5, 20).toDouble();
       }
     });
-    toast(context, 'Location saved · riders can find you easily');
+    toast(context, found == null ? 'Location saved · add your house number below' : 'Address filled from your location');
   }
 
   @override
@@ -143,8 +161,8 @@ class _AddressScreenState extends State<AddressScreen> {
                     : Icon(lat == null ? Icons.my_location_rounded : Icons.check_circle_rounded, color: C.leaf600),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(lat == null ? 'Use my current location' : 'Location saved', style: body(14, w: FontWeight.w800)),
-                  Text(lat == null ? 'Allow location so the rider can find your door faster.' : '${lat!.toStringAsFixed(4)}, ${lng!.toStringAsFixed(4)} · tap to refresh', style: body(12, color: C.soft)),
+                  Text(lat == null ? 'Use my current address' : 'Current address found', style: body(14, w: FontWeight.w800)),
+                  Text(lat == null ? 'Fills in your street, area and pincode from where you are now.' : '${found ?? '${lat!.toStringAsFixed(4)}, ${lng!.toStringAsFixed(4)}'}\nAdd your flat / house number · tap to refresh', style: body(12, color: C.soft)),
                 ])),
               ]),
             ),
