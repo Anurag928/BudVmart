@@ -1,4 +1,7 @@
+import 'dart:convert';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 
 class LocationService {
   /// Asks for location permission (and the GPS switch). Returns null when ready, otherwise a message to show.
@@ -27,6 +30,37 @@ class LocationService {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Turns a GPS point into street / area / pincode. Tries the phone's geocoder first,
+  /// then OpenStreetMap (free, no key) when that is missing or returns nothing.
+  static Future<({String street, String area, String pin})> lookup(double lat, double lng) async {
+    String street = '', area = '', pin = '';
+    String join(Iterable<String?> xs) => xs.where((e) => e != null && e.trim().isNotEmpty).map((e) => e!.trim()).toSet().join(', ');
+    try {
+      final pm = await placemarkFromCoordinates(lat, lng);
+      if (pm.isNotEmpty) {
+        final m = pm.first;
+        street = join([m.street, m.subLocality]);
+        area = (m.locality ?? m.subAdministrativeArea ?? '').trim();
+        pin = (m.postalCode ?? '').trim();
+      }
+    } catch (_) {}
+    if (street.isEmpty && area.isEmpty) {
+      try {
+        final r = await http.get(
+          Uri.parse('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=$lat&lon=$lng'),
+          headers: {'User-Agent': 'BudvMartApp/1.0', 'Accept-Language': 'en'},
+        ).timeout(const Duration(seconds: 10));
+        if (r.statusCode == 200) {
+          final a = (jsonDecode(r.body)['address'] ?? {}) as Map;
+          street = join([a['house_number'], a['road'] ?? a['pedestrian'] ?? a['residential'], a['neighbourhood'] ?? a['suburb']]);
+          area = (a['suburb'] ?? a['city_district'] ?? a['city'] ?? a['town'] ?? a['village'] ?? a['state_district'] ?? '').toString();
+          pin = (a['postcode'] ?? '').toString();
+        }
+      } catch (_) {}
+    }
+    return (street: street, area: area, pin: pin);
   }
 
   static Stream<Position> stream() => Geolocator.getPositionStream(

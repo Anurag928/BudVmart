@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:geocoding/geocoding.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
@@ -100,16 +99,8 @@ class _AddressScreenState extends State<AddressScreen> {
     setState(() => locating = false);
     if (p == null) { toast(context, 'Could not get your location. Try again outdoors.', error: true); return; }
     // Turn the GPS point into a street address, like "use current address" in other delivery apps.
-    String street = '', locality = '', code = '';
-    try {
-      final pm = await placemarkFromCoordinates(p.latitude, p.longitude);
-      if (pm.isNotEmpty) {
-        final m = pm.first;
-        street = [m.street, m.subLocality].where((e) => e != null && e.trim().isNotEmpty).map((e) => e!.trim()).toSet().join(', ');
-        locality = (m.locality ?? m.subAdministrativeArea ?? '').trim();
-        code = (m.postalCode ?? '').trim();
-      }
-    } catch (_) {/* the GPS point is still saved if the street lookup fails */}
+    final f = await LocationService.lookup(p.latitude, p.longitude);
+    final street = f.street, locality = f.area, code = f.pin;
     if (!mounted) return;
     setState(() {
       if (street.isNotEmpty) line1.text = street;

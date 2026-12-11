@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:geocoding/geocoding.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
@@ -38,16 +37,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       setState(() { locating = false; note = 'Could not read your location. Try again, or type the address below.'; });
       return;
     }
-    String street = '', locality = '', code = '';
-    try {
-      final pm = await placemarkFromCoordinates(p.latitude, p.longitude);
-      if (pm.isNotEmpty) {
-        final m = pm.first;
-        street = [m.street, m.subLocality].where((e) => e != null && e.trim().isNotEmpty).map((e) => e!.trim()).toSet().join(', ');
-        locality = (m.locality ?? m.subAdministrativeArea ?? '').trim();
-        code = (m.postalCode ?? '').trim();
-      }
-    } catch (_) {/* address lookup is a bonus; coordinates are saved either way */}
+    final f = await LocationService.lookup(p.latitude, p.longitude);
+    final street = f.street, locality = f.area, code = f.pin;
     if (!mounted) return;
     setState(() {
       locating = false;
@@ -59,7 +50,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (st.storeLat != null && st.storeLng != null) {
         km = (LocationService.km(st.storeLat!, st.storeLng!, p.latitude, p.longitude) * 1.3).clamp(0.5, 20).toDouble();
       }
-      note = 'Location found. Check the address below and add your flat / house number.';
+      note = street.isEmpty && locality.isEmpty ? 'Location saved, but the street name could not be found. Please type it below.' : 'Address filled from your location. Add your flat / house number.';
     });
   }
 

@@ -95,12 +95,13 @@ class _SignInScreenState extends State<SignInScreen> {
         'owner' => (title: 'Owner control', sub: 'Store, pricing, analytics & staff', label: 'Owner email', icon: Icons.admin_panel_settings_rounded, type: TextInputType.emailAddress, hint: 'you@example.com', secretLabel: 'Password', cta: 'Sign in as Owner', phone: false),
         'staff' => (title: 'Staff operations', sub: 'Assigned orders, stock & product updates', label: 'Employee ID', icon: Icons.badge_rounded, type: TextInputType.text, hint: 'BM-STF-0000', secretLabel: 'PIN', cta: 'Sign in as Staff', phone: false),
         'delivery' => (title: 'Delivery partner', sub: 'Routes, pickups & deliveries', label: 'Partner mobile', icon: Icons.two_wheeler_rounded, type: TextInputType.phone, hint: '98XXX XXXXX', secretLabel: 'Partner PIN', cta: 'Start delivery shift', phone: true),
-        _ => (title: 'Welcome back', sub: 'Sign in with your mobile number to shop', label: 'Mobile number', icon: Icons.call_rounded, type: TextInputType.phone, hint: '98XXX XXXXX', secretLabel: '6-digit OTP', cta: otpSent ? 'Verify & continue' : 'Send OTP', phone: true),
+        _ => (title: 'Welcome back', sub: FirebaseService.enabled ? 'Continue with your Google account to start shopping' : 'Sign in with your mobile number to shop', label: 'Mobile number', icon: Icons.call_rounded, type: TextInputType.phone, hint: '98XXX XXXXX', secretLabel: '6-digit OTP', cta: otpSent ? 'Verify & continue' : 'Send OTP', phone: true),
       };
 
   @override
   Widget build(BuildContext context) {
     final c = cfg;
+    final googleOnly = role == 'customer' && FirebaseService.enabled;
     final needsSecret = role != 'customer' || otpSent;
     return Scaffold(
       body: SingleChildScrollView(
@@ -165,9 +166,9 @@ class _SignInScreenState extends State<SignInScreen> {
                           const SizedBox(height: 4),
                           Text(c.sub, style: body(13, color: C.soft)),
                           const SizedBox(height: 20),
-                          if (role == 'customer' && otpSent) Field('Your name (optional)', ctrl: name, hint: 'Priya'),
-                          Field(c.label, ctrl: id, type: c.type, hint: c.hint, prefix: c.phone ? '+91  ' : null, obscure: false, icon: c.phone ? null : c.icon),
-                          if (needsSecret)
+                          if (!googleOnly && role == 'customer' && otpSent) Field('Your name (optional)', ctrl: name, hint: 'Priya'),
+                          if (!googleOnly) Field(c.label, ctrl: id, type: c.type, hint: c.hint, prefix: c.phone ? '+91  ' : null, obscure: false, icon: c.phone ? null : c.icon),
+                          if (needsSecret && !googleOnly)
                             Field(c.secretLabel, ctrl: secret, hint: role == 'customer' ? '6-digit code' : 'Enter ${c.secretLabel.toLowerCase()}',
                                 icon: role == 'owner' ? Icons.lock_rounded : Icons.password_rounded,
                                 type: role == 'owner' || role == 'customer' && !otpSent ? TextInputType.text : TextInputType.number,
@@ -180,25 +181,19 @@ class _SignInScreenState extends State<SignInScreen> {
                           decoration: BoxDecoration(color: C.petal.withOpacity(.1), borderRadius: BorderRadius.circular(14)),
                           child: Text(error!, style: body(13, w: FontWeight.w700, color: C.petal)),
                         ).animate().shake(hz: 4, duration: 400.ms),
-                      GButton(c.cta, onTap: submit, loading: busy, icon: Icons.arrow_forward_rounded),
+                      if (!googleOnly) GButton(c.cta, onTap: submit, loading: busy, icon: Icons.arrow_forward_rounded),
                       if (role == 'staff' || role == 'delivery')
                         Center(child: TextButton(
                           onPressed: _signUp,
                           child: Text('New here? Request access', style: body(13.5, w: FontWeight.w800, color: C.leaf700)),
                         )),
-                      if (role == 'customer' && FirebaseService.enabled && !otpSent) ...[
-                        const SizedBox(height: 14),
-                        Row(children: [
-                          const Expanded(child: Divider()), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('or', style: body(12, color: C.mute))), const Expanded(child: Divider()),
-                        ]),
-                        const SizedBox(height: 14),
-                        SoftButton('Continue with Google', icon: Icons.account_circle_rounded, onTap: busy ? null : () async {
+                      if (googleOnly)
+                        GButton('Continue with Google', icon: Icons.account_circle_rounded, loading: busy, onTap: () async {
                           final s = context.read<AppState>();
                           setState(() { busy = true; error = null; });
                           final err = await s.signInGoogle();
                           if (mounted) setState(() { busy = false; error = err == 'Sign-in cancelled' ? null : err; });
                         }),
-                      ],
                     ]),
                   ),
                 ).animate().fadeIn(delay: 200.ms, duration: 500.ms).slideY(begin: .08),
