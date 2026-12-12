@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/lang.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
@@ -6,6 +7,7 @@ import '../../data/app_state.dart';
 import '../../widgets/common.dart';
 import '../../widgets/role_shell.dart';
 import 'product_card.dart';
+import 'subscriptions.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final String id;
@@ -60,15 +62,21 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     const SizedBox(width: 8),
                     if (p.offerPercent > 0) Pill('${p.offerPercent}% OFF', bg: C.petal, fg: Colors.white),
                     const Spacer(),
-                    if (p.out) const Pill('Out of stock', bg: Color(0x22F0476B), fg: C.petal)
+                    if (p.out) Pill(tr('Out of stock'), bg: Color(0x22F0476B), fg: C.petal)
                     else if (p.low) Pill('Only ${qtyText(p.stock)} ${p.unit} left', bg: C.marigold.withOpacity(.3), fg: const Color(0xFF8A5A00), icon: Icons.local_fire_department_rounded),
                   ]).rise(0),
                   const SizedBox(height: 12),
                   Text(p.name, style: display(32)).rise(1),
+                  if (p.ratingCount > 0)
+                    Row(children: [
+                      for (var i = 1; i <= 5; i++) Icon(i <= p.rating.round() ? Icons.star_rounded : Icons.star_outline_rounded, size: 18, color: C.marigold),
+                      const SizedBox(width: 6),
+                      Text('${p.rating.toStringAsFixed(1)} · ${p.ratingCount} rating${p.ratingCount == 1 ? '' : 's'}', style: body(12.5, w: FontWeight.w700, color: C.soft)),
+                    ]).rise(1),
                   const SizedBox(height: 8),
                   Text(p.description, style: body(14.5, color: C.soft)).rise(2),
                   const SizedBox(height: 22),
-                  Text('CHOOSE QUANTITY', style: body(11, w: FontWeight.w800, color: C.soft)),
+                  Text(tr('CHOOSE QUANTITY'), style: body(11, w: FontWeight.w800, color: C.soft)),
                   const SizedBox(height: 10),
                   Wrap(spacing: 10, runSpacing: 10, children: [
                     for (var i = 0; i < p.tiers.length; i++)
@@ -92,7 +100,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   const SizedBox(height: 22),
                   Row(children: [
                     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Total', style: body(12, color: C.soft)),
+                      Text(tr('Total'), style: body(12, color: C.soft)),
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 220),
                         child: Text(inr(t.price * count), key: ValueKey(t.price * count), style: display(34, color: C.leaf800)),
@@ -102,9 +110,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     const Spacer(),
                     QtyStepper(value: count, onChanged: (v) => setState(() => count = v < 1 ? 1 : v)),
                   ]).rise(4),
+                  if (const ['dairy', 'flowers'].contains(p.category) && !p.out) ...[
+                    const SizedBox(height: 16),
+                    Panel(
+                      color: C.leaf50,
+                      onTap: () => showSubscribeSheet(context, p, t),
+                      child: Row(children: [
+                        Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.event_repeat_rounded, color: Colors.white, size: 20)),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tr('Subscribe & get it every morning'), style: body(14, w: FontWeight.w800)),
+                          Text(tr('Daily or alternate days · skip anytime'), style: body(12, color: C.soft)),
+                        ])),
+                        const Icon(Icons.chevron_right_rounded, color: C.leaf700),
+                      ]),
+                    ).rise(5),
+                  ],
                   if (related.isNotEmpty) ...[
                     const SizedBox(height: 28),
-                    const SectionTitle('You may also like'),
+                    SectionTitle(tr('You may also like')),
                     SizedBox(
                       height: 232,
                       child: ListView.separated(
@@ -131,7 +155,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ],
               Expanded(
                 flex: 2,
-                child: GButton(p.out ? 'Out of stock' : 'Add to cart', icon: Icons.add_shopping_cart_rounded,
+                child: GButton(p.out ? 'Out of stock' : tr('Add to cart'), icon: Icons.add_shopping_cart_rounded,
                     onTap: p.out ? null : () { s.addToCart(p.id, t.label, count); toast(context, '$count × ${p.name} · ${t.label} added'); setState(() => count = 1); }),
               ),
             ]),

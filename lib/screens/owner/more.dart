@@ -1,3 +1,5 @@
+import 'broadcast.dart';
+import '../customer/subscriptions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
@@ -16,8 +18,10 @@ class MoreScreen extends StatelessWidget {
       (Icons.warehouse_rounded, 'Inventory', 'Stock levels & restock', const InventoryScreen()),
       (Icons.sell_rounded, 'Price management', 'Edit prices, bulk changes', const PricesScreen()),
       (Icons.category_rounded, 'Categories', 'Add, edit, reorder', const CategoriesAdminScreen()),
+      (Icons.send_rounded, 'Send an offer', 'Notify every customer', const BroadcastScreen()),
       (Icons.campaign_rounded, 'Homepage & offers', 'Banners, featured, discounts', const HomepageOffersScreen()),
       (Icons.admin_panel_settings_rounded, 'Staff permissions', s.pendingStaff > 0 ? '${s.pendingStaff} waiting for approval' : '${s.staff.length} accounts', const StaffPermissionsScreen()),
+      (Icons.event_repeat_rounded, 'Subscriptions', '${s.subscriptions.where((x) => x.active).length} active · tomorrow\'s list', const SubscriptionsAdminScreen()),
       (Icons.local_shipping_rounded, 'Delivery settings', s.pendingPartners > 0 ? '${s.pendingPartners} rider(s) waiting for approval' : 'Fees, radius, partners', const DeliverySettingsScreen()),
     ];
     return Scaffold(

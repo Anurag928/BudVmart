@@ -46,8 +46,8 @@ List<Staff> seedStaff() => [
     ];
 
 List<Partner> seedPartners() => [
-      Partner(id: 'd1', name: 'Ravi Kumar', phone: '9845011223', pin: '1234', vehicle: 'Bike · KA 05 AB 1234', rating: 4.8),
-      Partner(id: 'd2', name: 'Imran Sheikh', phone: '9740022334', pin: '5678', vehicle: 'Scooter · KA 03 MN 4821', rating: 4.6),
+      Partner(id: 'd1', name: 'Ravi Kumar', phone: '9845011223', pin: '1234', vehicle: 'Bike · KA 05 AB 1234'),
+      Partner(id: 'd2', name: 'Imran Sheikh', phone: '9740022334', pin: '5678', vehicle: 'Scooter · KA 03 MN 4821'),
     ];
 
 /// A week of delivered orders so analytics look alive in demo mode.

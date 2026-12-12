@@ -25,6 +25,12 @@ class FirebaseService {
     FirebaseFirestore.instance.collection(col).doc(id).set(data);
   }
 
+  /// Adds 1 to [countField] and [by] to [sumField] on the server, safe when many phones rate at once.
+  static void addRating(String col, String id, String sumField, String countField, int by) {
+    if (!enabled) return;
+    FirebaseFirestore.instance.collection(col).doc(id).update({sumField: FieldValue.increment(by), countField: FieldValue.increment(1)});
+  }
+
   static void delete(String col, String id) {
     if (!enabled) return;
     FirebaseFirestore.instance.collection(col).doc(id).delete();

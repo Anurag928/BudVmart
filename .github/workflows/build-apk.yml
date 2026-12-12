@@ -95,7 +95,9 @@ jobs:
           CLOUD: ${{ vars.CLOUDINARY_CLOUD }}
           PRESET: ${{ vars.CLOUDINARY_PRESET }}
           PUSH: ${{ vars.PUSH_URL }}
-        run: flutter build apk --release --dart-define=CLOUDINARY_CLOUD="$CLOUD" --dart-define=CLOUDINARY_PRESET="$PRESET" --dart-define=PUSH_URL="$PUSH"
+          # The Razorpay Key ID (rzp_live_... or rzp_test_...) is public by design; the Key Secret is never put in the app.
+          RZP: ${{ vars.RAZORPAY_KEY }}
+        run: flutter build apk --release --dart-define=CLOUDINARY_CLOUD="$CLOUD" --dart-define=CLOUDINARY_PRESET="$PRESET" --dart-define=PUSH_URL="$PUSH" --dart-define=RAZORPAY_KEY="$RZP"
 
       - uses: actions/upload-artifact@v4
         with:

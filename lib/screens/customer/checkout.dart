@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/lang.dart';
 import 'package:provider/provider.dart';
 import '../../core/config.dart';
 import '../../core/theme.dart';
@@ -17,16 +18,18 @@ class CheckoutScreen extends StatefulWidget {
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
-  String pay = 'razorpay', slot = 'Now · ~45 min';
+  // Online payment is offered only once a real Razorpay key is built into the app.
+  String pay = Config.razorpayReady ? 'razorpay' : 'cod', slot = 'Now · ~45 min';
   bool busy = false, askedLocation = false;
-  static const slots = ['Now · ~45 min', 'Today · 5 – 7 PM', 'Tomorrow · 7 – 9 AM'];
 
   Future<void> place() async {
     final s = context.read<AppState>();
     final t = s.totals();
-    if (!s.settings.storeOpen) { toast(context, 'Store is closed right now', error: true); return; }
     if (s.address.line1.trim().isEmpty) { toast(context, 'Add your delivery address first', error: true); return; }
-    if (s.address.distanceKm > s.settings.maxRadiusKm) { toast(context, 'Sorry, we deliver within ${s.settings.maxRadiusKm.toStringAsFixed(0)} km only', error: true); return; }
+    final blocker = s.orderBlocker(t);
+    if (blocker != null) { toast(context, blocker, error: true); return; }
+    if (!s.slotChoices.contains(slot)) { toast(context, 'That slot has passed. Pick another', error: true); setState(() => slot = s.slotChoices.first); return; }
+    if (pay == 'razorpay' && !Config.razorpayReady) { setState(() => pay = 'cod'); return; }
     // Offer to share the exact location once, so the rider can find the door.
     if (s.address.lat == null && !askedLocation) {
       askedLocation = true;
@@ -65,11 +68,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final t = s.totals();
     final a = s.address;
     return Scaffold(
-      appBar: AppBar(title: const Text('Checkout')),
+      appBar: AppBar(title: Text(tr('Checkout'))),
       body: Column(children: [
         Expanded(
           child: ListView(padding: const EdgeInsets.fromLTRB(18, 4, 18, 18), children: [
-            const SectionTitle('Deliver to'),
+            SectionTitle(tr('Deliver to')),
             Panel(
               onTap: () async { await go(context, const AddressScreen()); },
               child: Row(children: [
@@ -85,9 +88,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const Icon(Icons.chevron_right_rounded, color: C.mute),
               ]),
             ).rise(0),
-            const SectionTitle('Delivery slot'),
+            SectionTitle(tr('Delivery slot')),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final x in slots)
+              for (final x in s.slotChoices)
                 Press(
                   onTap: () => setState(() => slot = x),
                   child: AnimatedContainer(
@@ -97,11 +100,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
                 ),
             ]).rise(1),
-            const SectionTitle('Payment'),
-            _payTile('razorpay', Icons.bolt_rounded, 'Pay online', Config.razorpayReady ? 'UPI · Cards · Netbanking via Razorpay' : 'Razorpay (demo: simulated payment)'),
-            const SizedBox(height: 10),
-            _payTile('cod', Icons.payments_rounded, 'Cash on delivery', 'Pay when your order arrives'),
-            const SectionTitle('Order summary'),
+            SectionTitle(tr('Payment')),
+            if (Config.razorpayReady) ...[
+              _payTile('razorpay', Icons.bolt_rounded, tr('Pay online'), 'UPI · Cards · Netbanking via Razorpay'),
+              const SizedBox(height: 10),
+            ],
+            _payTile('cod', Icons.payments_rounded, tr('Cash on delivery'), tr('Pay when your order arrives')),
+            SectionTitle(tr('Order summary')),
             Panel(
               child: Column(children: [
                 for (final l in t.lines)
@@ -114,17 +119,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ]),
                   ),
                 const Divider(height: 22),
-                _r('Subtotal', inr(t.subtotal)),
-                if (t.discount > 0) _r('You save', '− ${inr(t.discount)}', c: C.leaf600),
-                _r('Delivery', t.free ? 'FREE' : inr(t.deliveryFee), c: t.free ? C.leaf600 : null),
+                _r(tr('Subtotal'), inr(t.subtotal)),
+                if (t.discount > 0) _r(tr('You save'), '− ${inr(t.discount)}', c: C.leaf600),
+                _r(tr('Delivery'), t.free ? 'FREE' : inr(t.deliveryFee), c: t.free ? C.leaf600 : null),
                 const Divider(height: 22),
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Text('To pay', style: body(16, w: FontWeight.w800)), Text(inr(t.total), style: display(26, color: C.leaf800)),
+                  Text(tr('To pay'), style: body(16, w: FontWeight.w800)), Text(inr(t.total), style: display(26, color: C.leaf800)),
                 ]),
               ]),
             ).rise(3),
           ]),
         ),
+        if (s.orderBlocker(t) case final String why)
+          Container(
+            width: double.infinity, color: C.petal.withOpacity(.1), padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+            child: Row(children: [
+              const Icon(Icons.info_outline_rounded, color: C.petal, size: 18), const SizedBox(width: 8),
+              Expanded(child: Text(why, style: body(13, w: FontWeight.w700, color: C.petal))),
+            ]),
+          ),
         Container(
           padding: EdgeInsets.fromLTRB(18, 12, 18, 12 + MediaQuery.of(context).padding.bottom),
           decoration: BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: C.leaf900.withOpacity(.08), blurRadius: 20, offset: const Offset(0, -6))]),

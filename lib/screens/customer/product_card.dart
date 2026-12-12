@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/lang.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
@@ -48,14 +49,21 @@ class _ProductCardState extends State<ProductCard> {
               Positioned.fill(
                 child: Container(
                   decoration: BoxDecoration(color: Colors.white.withOpacity(.7), borderRadius: BorderRadius.circular(18)),
-                  child: Center(child: Text('Out of stock', style: body(13, w: FontWeight.w800, color: C.petal))),
+                  child: Center(child: Text(tr('Out of stock'), style: body(13, w: FontWeight.w800, color: C.petal))),
                 ),
               ),
           ]),
         ),
         const SizedBox(height: 8),
         Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: body(14, w: FontWeight.w800)),
-        Text(s.category(p.category)?.name ?? '', style: body(11.5, color: C.mute)),
+        Row(children: [
+          Flexible(child: Text(s.category(p.category)?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: body(11.5, color: C.mute))),
+          if (p.ratingCount > 0) ...[
+            const SizedBox(width: 6),
+            const Icon(Icons.star_rounded, size: 13, color: C.marigold),
+            Text(' ${p.rating.toStringAsFixed(1)}', style: body(11.5, w: FontWeight.w800, color: C.soft)),
+          ],
+        ]),
         const SizedBox(height: 6),
         SizedBox(
           height: 26,
@@ -101,7 +109,7 @@ class _ProductCardState extends State<ProductCard> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                       decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(14)),
-                      child: Text(p.out ? 'Sold out' : 'Add', style: body(13, w: FontWeight.w900, color: Colors.white)),
+                      child: Text(p.out ? 'Sold out' : tr('Add'), style: body(13, w: FontWeight.w900, color: Colors.white)),
                     ),
                   ),
           ),
@@ -193,7 +201,7 @@ class CartBar extends StatelessWidget {
                       Text(inr(s.totals().subtotal), style: body(16, w: FontWeight.w900, color: Colors.white)),
                     ]),
                   ),
-                  Text('View cart', style: body(14, w: FontWeight.w800, color: Colors.white)),
+                  Text(tr('View cart'), style: body(14, w: FontWeight.w800, color: Colors.white)),
                   const SizedBox(width: 6),
                   const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
                 ]),

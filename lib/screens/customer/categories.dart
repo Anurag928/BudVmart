@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/lang.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
@@ -13,9 +14,9 @@ class CategoriesScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 24), children: [
-          Text('Categories', style: display(32)).rise(0),
+          Text(tr('Categories'), style: display(32)).rise(0),
           const SizedBox(height: 4),
-          Text('Everything picked fresh, sorted for you', style: body(13.5, color: C.soft)).rise(1),
+          Text(tr('Everything picked fresh, sorted for you'), style: body(13.5, color: C.soft)).rise(1),
           const SizedBox(height: 18),
           GridView.builder(
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: s.categories.length,

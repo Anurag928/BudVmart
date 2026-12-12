@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../core/lang.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
@@ -72,7 +73,7 @@ class HomeScreen extends StatelessWidget {
                   child: Row(children: [
                     const Icon(Icons.search_rounded, color: C.leaf600),
                     const SizedBox(width: 10),
-                    Text('Search tomatoes, mangoes, roses…', style: body(14, color: C.mute)),
+                    Expanded(child: Text(tr('Search tomatoes, mangoes, roses…'), maxLines: 1, overflow: TextOverflow.ellipsis, style: body(14, color: C.mute))),
                   ]),
                 ),
               ),
@@ -92,7 +93,7 @@ class HomeScreen extends StatelessWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
-              child: SectionTitle('Shop by category', trailing: Text('${s.categories.length} categories', style: body(12, color: C.mute))),
+              child: SectionTitle(tr('Shop by category'), trailing: Text('${s.categories.length} categories', style: body(12, color: C.mute))),
             ),
           ),
           SliverToBoxAdapter(
@@ -105,8 +106,21 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (s.usuals.isNotEmpty) ...[
+            SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 0), child: SectionTitle(tr('Your usuals'), trailing: Pill(tr('Buy again'), icon: Icons.replay_rounded)))),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 232,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 18), scrollDirection: Axis.horizontal,
+                  itemCount: s.usuals.length, separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (_, i) => SizedBox(width: 168, child: FeaturedCard(s.usuals[i])).rise(i),
+                ),
+              ),
+            ),
+          ],
           if (featured.isNotEmpty) ...[
-            SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 0), child: const SectionTitle('Bestsellers today'))),
+            SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 0), child: SectionTitle(tr('Bestsellers today')))),
             SliverToBoxAdapter(
               child: SizedBox(
                 height: 232,
@@ -119,10 +133,10 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
           if (offers.isNotEmpty) ...[
-            SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 0), child: SectionTitle('Fresh picks & pantry', trailing: const Pill('Updated live', icon: Icons.bolt_rounded)))),
+            SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 0), child: SectionTitle(tr('Fresh picks & pantry'), trailing: Pill(tr('Updated live'), icon: Icons.bolt_rounded)))),
             SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 18), sliver: ProductGrid(offers)),
           ],
-          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 0), child: const SectionTitle('Everything fresh'))),
+          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 0), child: SectionTitle(tr('Everything fresh')))),
           SliverPadding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 110), sliver: ProductGrid(s.shelf)),
         ]),
       ),

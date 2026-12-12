@@ -92,7 +92,7 @@ class OrderCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(children: [
             if (o.status == OS.placed) Expanded(child: GButton('Confirm order', icon: Icons.check_rounded, onTap: () => s.setStatus(o.id, OS.confirmed, by: by))),
-            if (o.status == OS.confirmed) Expanded(child: GButton('Packed · request a rider', icon: Icons.inventory_2_rounded, onTap: () { s.setStatus(o.id, OS.packed, by: by); toast(context, 'Delivery request sent to all riders'); })),
+            if (o.status == OS.confirmed) Expanded(child: GButton('Pack order', icon: Icons.checklist_rounded, onTap: () => showPackChecklist(context, o))),
             if (o.status == OS.packed)
               Expanded(child: Row(children: [
                 Container(width: 10, height: 10, decoration: BoxDecoration(color: partner == null ? C.marigoldDeep : C.leaf500, shape: BoxShape.circle)),
@@ -137,7 +137,7 @@ void pickPartner(BuildContext context, String orderId) {
               ClipOval(child: SizedBox(width: 44, height: 44, child: AppImage('assets/img/delivery.jpg'))), const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.name, style: body(15, w: FontWeight.w800)),
-                Text('${p.vehicle} · ⭐ ${p.rating} · ${s.orders.where((o) => o.partnerId == p.id && o.active).length} active', style: body(12, color: C.soft)),
+                Text('${p.vehicle} · ⭐ ${p.rating.toStringAsFixed(1)} · ${s.orders.where((o) => o.partnerId == p.id && o.active).length} active', style: body(12, color: C.soft)),
               ])),
               const Icon(Icons.chevron_right_rounded, color: C.mute),
             ]),
@@ -236,6 +236,88 @@ class _RiderStatus extends StatelessWidget {
             ),
           ]) else Text('Waiting for the rider\'s location…', style: body(12.5, color: C.soft)),
         ],
+      ]),
+    );
+  }
+}
+
+
+/// Ticks kept while the app is open, so closing the sheet half-way does not lose progress.
+final Map<String, Set<int>> _packed = {};
+
+Future<void> showPackChecklist(BuildContext context, Order o) => showModalBottomSheet(
+      context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+      builder: (_) => _PackChecklist(o),
+    );
+
+class _PackChecklist extends StatefulWidget {
+  final Order o;
+  const _PackChecklist(this.o);
+  @override
+  State<_PackChecklist> createState() => _PackChecklistState();
+}
+
+class _PackChecklistState extends State<_PackChecklist> {
+  Set<int> get done => _packed.putIfAbsent(widget.o.id, () => {});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppState>();
+    final o = widget.o;
+    final all = done.length == o.items.length;
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .85),
+      padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + MediaQuery.of(context).padding.bottom),
+      decoration: const BoxDecoration(color: C.cream, borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: C.leaf900.withOpacity(.15), borderRadius: BorderRadius.circular(9)))),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: Text('Pack #${o.id}', style: display(24))),
+          Pill('${done.length}/${o.items.length}', icon: Icons.checklist_rounded),
+        ]),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(9),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: o.items.isEmpty ? 1 : done.length / o.items.length), duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic,
+            builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 8, backgroundColor: C.leaf100, color: C.leaf600),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Flexible(
+          child: ListView(shrinkWrap: true, children: [
+            for (var i = 0; i < o.items.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Panel(
+                  padding: const EdgeInsets.all(10),
+                  color: done.contains(i) ? C.leaf50 : Colors.white,
+                  onTap: () => setState(() => done.contains(i) ? done.remove(i) : done.add(i)),
+                  child: Row(children: [
+                    PhotoThumb(s.imageOf(o.items[i]), size: 46, radius: 13, emoji: o.items[i].emoji), const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(o.items[i].name, style: body(14.5, w: FontWeight.w800).copyWith(decoration: done.contains(i) ? TextDecoration.lineThrough : null)),
+                      Text('${o.items[i].tier} × ${o.items[i].count}', style: body(13, w: FontWeight.w700, color: C.leaf700)),
+                    ])),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                      child: Icon(done.contains(i) ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                          key: ValueKey(done.contains(i)), color: done.contains(i) ? C.leaf600 : C.mute, size: 28),
+                    ),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        GButton(all ? 'Packed · request a rider' : 'Tick every item to finish', icon: Icons.inventory_2_rounded, onTap: !all ? null : () {
+          s.setStatus(o.id, OS.packed, by: s.session?.id);
+          _packed.remove(o.id);
+          Navigator.pop(context);
+          toast(context, 'Delivery request sent to all riders');
+        }),
       ]),
     );
   }

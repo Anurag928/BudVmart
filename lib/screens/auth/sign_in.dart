@@ -1,11 +1,14 @@
+import '../shared/privacy_policy.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../core/lang.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../services/firebase_service.dart';
 import '../../widgets/common.dart';
+import '../../widgets/language_button.dart';
 import 'role_sign_in.dart';
 
 /// The first screen: customers sign in here. Staff, delivery partners and the owner use "Not a customer?".
@@ -58,7 +61,7 @@ class _SignInScreenState extends State<SignInScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: C.mute.withOpacity(.4), borderRadius: BorderRadius.circular(9)))),
           const SizedBox(height: 18),
-          Text('Not a customer?', style: display(26)),
+          Text(tr('Not a customer?'), style: display(26)),
           const SizedBox(height: 4),
           Text('Choose how you work with BudvMart', style: body(13.5, color: C.soft)),
           const SizedBox(height: 18),
@@ -102,6 +105,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<AppState>(); // rebuild when the language changes
     final mq = MediaQuery.of(context);
     final heroH = mq.size.height * .56;
     return Scaffold(
@@ -141,9 +145,11 @@ class _SignInScreenState extends State<SignInScreen> {
                 ).animate().scale(begin: const Offset(.3, .3), duration: 700.ms, curve: Curves.elasticOut),
                 const SizedBox(width: 10),
                 Text('BudvMart', style: display(22, color: Colors.white)).animate().fadeIn(delay: 150.ms).slideX(begin: -.15),
+                const Spacer(),
+                const LanguageButton().animate().fadeIn(delay: 300.ms),
               ]),
               SizedBox(height: heroH * .30),
-              Text('Fresh from the\nmarket to your door', style: display(34, color: Colors.white, w: FontWeight.w800))
+              Text(tr('Fresh from the\nmarket to your door'), style: display(34, color: Colors.white, w: FontWeight.w800))
                   .animate().fadeIn(delay: 250.ms, duration: 600.ms).slideY(begin: .25, curve: Curves.easeOutQuart),
               const SizedBox(height: 10),
               Text('Vegetables, fruits, flowers and groceries, picked this morning.', style: body(14, color: Colors.white70))
@@ -162,7 +168,7 @@ class _SignInScreenState extends State<SignInScreen> {
               child: AnimatedSize(
                 duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic,
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Welcome 👋', style: display(26)),
+                  Text(tr('Welcome 👋'), style: display(26)),
                   const SizedBox(height: 4),
                   Text(FirebaseService.enabled ? 'Sign in with Google to start shopping' : 'Sign in with your mobile number to start shopping',
                       style: body(13.5, color: C.soft)),
@@ -184,7 +190,11 @@ class _SignInScreenState extends State<SignInScreen> {
                   const SizedBox(height: 14),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     const Icon(Icons.lock_rounded, size: 13, color: C.mute), const SizedBox(width: 5),
-                    Text('Secure sign-in · we never post anything', style: body(11.5, color: C.mute)),
+                    Text(tr('Secure sign-in · '), style: body(11.5, color: C.mute)),
+                    GestureDetector(
+                      onTap: () => go(context, const PrivacyPolicyScreen()),
+                      child: Text(tr('Privacy policy'), style: body(11.5, w: FontWeight.w800, color: C.leaf700).copyWith(decoration: TextDecoration.underline)),
+                    ),
                   ]),
                   const SizedBox(height: 10),
                   const Divider(height: 1),
@@ -193,7 +203,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     child: TextButton(
                       onPressed: notACustomer,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text('Not a customer?', style: body(13.5, color: C.soft)),
+                        Text(tr('Not a customer?'), style: body(13.5, color: C.soft)),
                         const SizedBox(width: 6),
                         Text('Staff · Delivery · Owner', style: body(13.5, w: FontWeight.w800, color: C.leaf700)),
                         const SizedBox(width: 2),
@@ -229,7 +239,7 @@ class _GoogleButton extends StatelessWidget {
               : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   const SizedBox(width: 22, height: 22, child: CustomPaint(painter: _GPainter())),
                   const SizedBox(width: 12),
-                  Text('Continue with Google', style: body(15.5, w: FontWeight.w800)),
+                  Text(tr('Continue with Google'), style: body(15.5, w: FontWeight.w800)),
                 ]),
         ),
       ).animate(onPlay: (c) => c.repeat(period: 4.seconds)).shimmer(delay: 1500.ms, duration: 1100.ms, color: C.leaf100);

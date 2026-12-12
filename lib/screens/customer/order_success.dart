@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/lang.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
@@ -27,26 +28,26 @@ class OrderSuccessScreen extends StatelessWidget {
                 child: const Icon(Icons.check_rounded, color: Colors.white, size: 76),
               ).animate().scale(duration: 700.ms, curve: Curves.elasticOut).then().shimmer(duration: 1200.ms, color: Colors.white54),
               const SizedBox(height: 28),
-              Text('Order placed!', style: display(38)).animate().fadeIn(delay: 300.ms).slideY(begin: .3),
+              Text(tr('Order placed!'), style: display(38)).animate().fadeIn(delay: 300.ms).slideY(begin: .3),
               const SizedBox(height: 8),
-              Text('Your fresh picks are being prepared.', style: body(15, color: C.soft)).animate().fadeIn(delay: 450.ms),
+              Text(tr('Your fresh picks are being prepared.'), style: body(15, color: C.soft)).animate().fadeIn(delay: 450.ms),
               const SizedBox(height: 26),
               if (o != null)
                 Panel(
                   child: Column(children: [
-                    _r('Order ID', '#${o.id}'), _r('Items', '${o.itemCount}'), _r('Total', inr(o.total)),
-                    _r('Payment', o.payMethod == 'cod' ? 'Cash on delivery' : 'Paid online'), _r('Arrival', o.slot),
+                    _r('Order ID', '#${o.id}'), _r(tr('Items'), '${o.itemCount}'), _r(tr('Total'), inr(o.total)),
+                    _r(tr('Payment'), o.payMethod == 'cod' ? 'Cash on delivery' : 'Paid online'), _r('Arrival', o.slot),
                   ]),
                 ).animate().fadeIn(delay: 600.ms).slideY(begin: .2),
               const SizedBox(height: 26),
-              GButton('Track order', icon: Icons.local_shipping_rounded, onTap: () {
+              GButton(tr('Track order'), icon: Icons.local_shipping_rounded, onTap: () {
                 final nav = Navigator.of(context);
                 nav.popUntil((r) => r.isFirst);
                 shellTab.value = 2;
                 if (o != null) nav.push(fadeSlide(OrderDetailScreen(o.id)));
               }).animate().fadeIn(delay: 800.ms),
               const SizedBox(height: 10),
-              SoftButton('Continue shopping', onTap: () { Navigator.of(context).popUntil((r) => r.isFirst); shellTab.value = 0; }).animate().fadeIn(delay: 900.ms),
+              SoftButton(tr('Continue shopping'), onTap: () { Navigator.of(context).popUntil((r) => r.isFirst); shellTab.value = 0; }).animate().fadeIn(delay: 900.ms),
             ]),
           ),
         ),

@@ -25,12 +25,14 @@ class Product {
   bool available, featured;
   int offerPercent;
   int createdAt;
+  int ratingSum, ratingCount;
   Product({
     required this.id, required this.name, required this.category, required this.emoji,
     this.description = '', this.unit = 'kg', this.image, required this.tiers, this.stock = 0,
-    this.lowStockAt = 8, this.available = true, this.featured = false, this.offerPercent = 0, int? createdAt,
+    this.lowStockAt = 8, this.available = true, this.featured = false, this.offerPercent = 0, int? createdAt, this.ratingSum = 0, this.ratingCount = 0,
   }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
 
+  double get rating => ratingCount == 0 ? 0 : ratingSum / ratingCount;
   bool get low => stock <= lowStockAt;
   bool get out => stock <= 0;
   int get fromPrice => tiers.isEmpty ? 0 : tiers.map((t) => t.price).reduce((a, b) => a < b ? a : b);
@@ -40,7 +42,7 @@ class Product {
         'id': id, 'name': name, 'category': category, 'emoji': emoji, 'description': description, 'unit': unit,
         if (image != null) 'image': image, 'tiers': tiers.map((t) => t.toMap()).toList(), 'stock': stock,
         'lowStockAt': lowStockAt, 'available': available, 'featured': featured, 'offerPercent': offerPercent,
-        'createdAt': createdAt,
+        'createdAt': createdAt, 'ratingSum': ratingSum, 'ratingCount': ratingCount,
       };
   factory Product.fromMap(Map m) => Product(
         id: m['id'], name: m['name'], category: m['category'], emoji: m['emoji'] ?? '🛒',
@@ -48,6 +50,7 @@ class Product {
         tiers: ((m['tiers'] ?? []) as List).map((e) => Tier.fromMap(e)).toList(),
         stock: _n(m['stock'], 0.0), lowStockAt: _n(m['lowStockAt'], 8.0), available: m['available'] ?? true,
         featured: m['featured'] ?? false, offerPercent: _n(m['offerPercent'], 0), createdAt: _n(m['createdAt'], 0),
+        ratingSum: _n(m['ratingSum'], 0), ratingCount: _n(m['ratingCount'], 0),
       );
 }
 
@@ -102,11 +105,12 @@ class Order {
   List<TimelineEntry> timeline;
   List<String> declinedBy;
   double? riderLat, riderLng; int riderAt; String contact;
+  int rating, riderRating; String review; String? subscriptionId;
   Order({required this.id, required this.customerPhone, required this.customerName, required this.items,
       required this.address, required this.subtotal, required this.deliveryFee, required this.discount,
       required this.total, this.status = OS.placed, this.payMethod = 'cod', this.payStatus = 'pending',
       this.slot = 'Now · 45 min', this.paymentId, this.partnerId, this.handledBy, required this.timeline, required this.createdAt,
-      List<String>? declinedBy, this.riderLat, this.riderLng, this.riderAt = 0, this.contact = ''}) : declinedBy = declinedBy ?? [];
+      List<String>? declinedBy, this.riderLat, this.riderLng, this.riderAt = 0, this.contact = '', this.rating = 0, this.riderRating = 0, this.review = '', this.subscriptionId}) : declinedBy = declinedBy ?? [];
 
   int at(String s) => timeline.where((t) => t.status == s).map((t) => t.at).firstOrNull ?? 0;
   bool get active => status != OS.delivered && status != OS.cancelled;
@@ -120,6 +124,7 @@ class Order {
         'address': address.toMap(), 'subtotal': subtotal, 'deliveryFee': deliveryFee, 'discount': discount,
         'total': total, 'timeline': timeline.map((e) => e.toMap()).toList(), 'createdAt': createdAt,
         'declinedBy': declinedBy, 'contact': contact, if (riderLat != null) 'riderLat': riderLat, if (riderLng != null) 'riderLng': riderLng, 'riderAt': riderAt,
+        'rating': rating, 'riderRating': riderRating, 'review': review, if (subscriptionId != null) 'subscriptionId': subscriptionId,
       };
   factory Order.fromMap(Map m) => Order(
         id: m['id'], customerPhone: m['customerPhone'] ?? '', customerName: m['customerName'] ?? 'Customer',
@@ -132,6 +137,7 @@ class Order {
         createdAt: _n(m['createdAt'], 0), declinedBy: ((m['declinedBy'] ?? []) as List).cast<String>(),
         riderLat: m['riderLat'] == null ? null : _n(m['riderLat'], 0.0), riderLng: m['riderLng'] == null ? null : _n(m['riderLng'], 0.0),
         riderAt: _n(m['riderAt'], 0), contact: m['contact'] ?? '',
+        rating: _n(m['rating'], 0), riderRating: _n(m['riderRating'], 0), review: m['review'] ?? '', subscriptionId: m['subscriptionId'],
       );
 }
 
@@ -146,11 +152,13 @@ class Staff {
 }
 
 class Partner {
-  String id, name, phone, pin, vehicle, status; bool active; double rating;
-  Partner({required this.id, required this.name, required this.phone, required this.pin, this.vehicle = '', this.status = 'approved', this.active = true, this.rating = 4.7});
-  Map<String, dynamic> toMap() => {'id': id, 'name': name, 'phone': phone, 'pin': pin, 'vehicle': vehicle, 'status': status, 'active': active, 'rating': rating};
+  String id, name, phone, pin, vehicle, status; bool active; int ratingSum, ratingCount;
+  Partner({required this.id, required this.name, required this.phone, required this.pin, this.vehicle = '', this.status = 'approved', this.active = true, this.ratingSum = 0, this.ratingCount = 0});
+  /// Average of customer ratings; new riders show 5.0 until rated.
+  double get rating => ratingCount == 0 ? 5.0 : ratingSum / ratingCount;
+  Map<String, dynamic> toMap() => {'id': id, 'name': name, 'phone': phone, 'pin': pin, 'vehicle': vehicle, 'status': status, 'active': active, 'ratingSum': ratingSum, 'ratingCount': ratingCount};
   factory Partner.fromMap(Map m) => Partner(id: m['id'], name: m['name'], phone: m['phone'], pin: m['pin'], status: m['status'] ?? 'approved',
-      vehicle: m['vehicle'] ?? '', active: m['active'] ?? true, rating: _n(m['rating'], 4.7));
+      vehicle: m['vehicle'] ?? '', active: m['active'] ?? true, ratingSum: _n(m['ratingSum'], 0), ratingCount: _n(m['ratingCount'], 0));
 }
 
 class PromoBanner {
@@ -162,15 +170,19 @@ class PromoBanner {
 }
 
 class Settings {
-  bool storeOpen; int freeAbove, baseFee, perKmFee, partnerPayout; double maxRadiusKm; String storeName; double? storeLat, storeLng;
-  Settings({this.storeLat, this.storeLng, this.storeOpen = true, this.freeAbove = 200, this.baseFee = 25, this.perKmFee = 5, this.partnerPayout = 30,
-      this.maxRadiusKm = 12, this.storeName = 'BudvMart'});
+  bool storeOpen; int freeAbove, baseFee, perKmFee, partnerPayout, minOrder; double maxRadiusKm; String storeName; double? storeLat, storeLng;
+  /// Pincodes the store delivers to. Empty means every pincode inside the radius.
+  List<String> pincodes;
+  Settings({this.storeLat, this.storeLng, this.storeOpen = true, this.minOrder = 0, List<String>? pincodes, this.freeAbove = 200, this.baseFee = 25, this.perKmFee = 5, this.partnerPayout = 30,
+      this.maxRadiusKm = 12, this.storeName = 'BudvMart'}) : pincodes = pincodes ?? [];
+  bool deliversTo(String pin) => pincodes.isEmpty || pincodes.contains(pin.trim());
   Map<String, dynamic> toMap() => {'id': 'main', 'storeOpen': storeOpen, 'freeAbove': freeAbove, 'baseFee': baseFee,
-        'perKmFee': perKmFee, 'partnerPayout': partnerPayout, 'maxRadiusKm': maxRadiusKm, 'storeName': storeName,
+        'perKmFee': perKmFee, 'partnerPayout': partnerPayout, 'maxRadiusKm': maxRadiusKm, 'storeName': storeName, 'minOrder': minOrder, 'pincodes': pincodes,
         if (storeLat != null) 'storeLat': storeLat, if (storeLng != null) 'storeLng': storeLng};
   factory Settings.fromMap(Map m) => Settings(storeOpen: m['storeOpen'] ?? true, freeAbove: _n(m['freeAbove'], 200),
       baseFee: _n(m['baseFee'], 25), perKmFee: _n(m['perKmFee'], 5), partnerPayout: _n(m['partnerPayout'], 30),
-      maxRadiusKm: _n(m['maxRadiusKm'], 12.0), storeName: m['storeName'] ?? 'BudvMart',
+      maxRadiusKm: _n(m['maxRadiusKm'], 12.0), storeName: m['storeName'] ?? 'BudvMart', minOrder: _n(m['minOrder'], 0),
+      pincodes: ((m['pincodes'] ?? []) as List).map((e) => '$e').toList(),
       storeLat: m['storeLat'] == null ? null : _n(m['storeLat'], 0.0), storeLng: m['storeLng'] == null ? null : _n(m['storeLng'], 0.0));
 }
 
@@ -187,4 +199,34 @@ class Session {
   Session(this.role, this.id, this.name, [this.phone]);
   Map<String, dynamic> toMap() => {'role': role, 'id': id, 'name': name, if (phone != null) 'phone': phone};
   factory Session.fromMap(Map m) => Session(m['role'], m['id'], m['name'], m['phone']);
+}
+
+/// A repeating delivery, e.g. 1 litre of milk every morning.
+class Subscription {
+  String id, customerId, customerName, contact, productId, tier, frequency; // frequency: daily | alternate
+  int count, startAt; bool active; Address address;
+  List<String> skips; // yyyy-mm-dd dates the customer skipped
+  String lastMadeFor; // yyyy-mm-dd of the last day an order was created for
+  Subscription({required this.id, required this.customerId, required this.customerName, this.contact = '', required this.productId,
+      required this.tier, this.frequency = 'daily', this.count = 1, required this.startAt, this.active = true, required this.address,
+      List<String>? skips, this.lastMadeFor = ''}) : skips = skips ?? [];
+
+  static String day(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Whether a delivery is due on [d].
+  bool dueOn(DateTime d) {
+    if (!active || skips.contains(day(d))) return false;
+    final start = DateTime.fromMillisecondsSinceEpoch(startAt);
+    final days = DateTime(d.year, d.month, d.day).difference(DateTime(start.year, start.month, start.day)).inDays;
+    if (days < 0) return false;
+    return frequency == 'daily' || days.isEven;
+  }
+
+  Map<String, dynamic> toMap() => {'id': id, 'customerId': customerId, 'customerName': customerName, 'contact': contact,
+        'productId': productId, 'tier': tier, 'frequency': frequency, 'count': count, 'startAt': startAt, 'active': active,
+        'address': address.toMap(), 'skips': skips, 'lastMadeFor': lastMadeFor};
+  factory Subscription.fromMap(Map m) => Subscription(id: m['id'], customerId: m['customerId'] ?? '', customerName: m['customerName'] ?? 'Customer',
+      contact: m['contact'] ?? '', productId: m['productId'] ?? '', tier: m['tier'] ?? '', frequency: m['frequency'] ?? 'daily',
+      count: _n(m['count'], 1), startAt: _n(m['startAt'], 0), active: m['active'] ?? true, address: Address.fromMap(m['address'] ?? {}),
+      skips: ((m['skips'] ?? []) as List).map((e) => '$e').toList(), lastMadeFor: m['lastMadeFor'] ?? '');
 }

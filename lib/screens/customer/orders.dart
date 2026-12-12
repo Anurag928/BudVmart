@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import '../../core/lang.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/live_map.dart';
 import '../../widgets/role_shell.dart';
 
 class OrdersScreen extends StatefulWidget {
@@ -26,7 +29,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('My orders', style: display(32)),
+              Text(tr('My orders'), style: display(32)),
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: C.leaf100, borderRadius: BorderRadius.circular(18)),
@@ -50,7 +53,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           Expanded(
             child: list.isEmpty
                 ? EmptyState('', active ? 'No active orders' : 'No past orders yet', image: 'assets/img/cat_fruits.jpg',
-                    hint: 'Orders you place will show up here.', action: active ? GButton('Shop now', expand: false, onTap: () => shellTab.value = 0) : null)
+                    hint: 'Orders you place will show up here.', action: active ? GButton(tr('Shop now'), expand: false, onTap: () => shellTab.value = 0) : null)
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), itemCount: list.length, separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (_, i) => _tile(context, list[i]).rise(i),
@@ -77,8 +80,103 @@ class _OrdersScreenState extends State<OrdersScreen> {
             Text('${o.itemCount} items · ${ago(o.createdAt)}', style: body(12.5, color: C.soft)), const Spacer(),
             Text(inr(o.total), style: body(16, w: FontWeight.w900, color: C.leaf800)),
           ]),
+          if (o.status == OS.delivered || o.status == OS.cancelled) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              if (o.status == OS.delivered && o.rating > 0) Text('You rated ${'★' * o.rating}', style: body(12.5, w: FontWeight.w800, color: C.marigold)),
+              if (o.status == OS.delivered && o.rating == 0) Text(tr('Tap to rate this order'), style: body(12.5, w: FontWeight.w700, color: C.leaf700)),
+              const Spacer(),
+              Press(
+                onTap: () => buyAgain(context, o),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(color: C.leaf100, borderRadius: BorderRadius.circular(12)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.replay_rounded, size: 16, color: C.leaf700), const SizedBox(width: 6),
+                    Text(tr('Buy again'), style: body(12.5, w: FontWeight.w800, color: C.leaf700)),
+                  ]),
+                ),
+              ),
+            ]),
+          ],
         ]),
       );
+}
+
+/// Adds a past order's items back to the cart and opens the cart.
+void buyAgain(BuildContext context, Order o) {
+  final n = context.read<AppState>().reorder(o);
+  if (n == 0) { toast(context, 'These items are not available right now', error: true); return; }
+  if (n < o.items.length) toast(context, '${o.items.length - n} item(s) are out of stock and were skipped');
+  Navigator.of(context).popUntil((r) => r.isFirst);
+  shellTab.value = 3;
+}
+
+/// Stars for the order and the rider, plus an optional comment. Shown once the order is delivered.
+class RatingCard extends StatefulWidget {
+  final Order order;
+  const RatingCard(this.order, {super.key});
+  @override
+  State<RatingCard> createState() => _RatingCardState();
+}
+
+class _RatingCardState extends State<RatingCard> {
+  int stars = 0, rider = 0;
+  final note = TextEditingController();
+
+  Widget _row(int value, ValueChanged<int>? onTap, {double size = 34}) => Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 1; i <= 5; i++)
+          GestureDetector(
+            onTap: onTap == null ? null : () => onTap(i),
+            child: AnimatedScale(
+              scale: i <= value ? 1.12 : 1, duration: const Duration(milliseconds: 200), curve: Curves.easeOutBack,
+              child: Icon(i <= value ? Icons.star_rounded : Icons.star_outline_rounded, size: size, color: i <= value ? C.marigold : C.mute),
+            ),
+          ),
+      ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final o = widget.order;
+    final s = context.watch<AppState>();
+    if (o.rating > 0) {
+      return Panel(child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('Thanks for rating!'), style: body(14.5, w: FontWeight.w800)),
+          if (o.review.isNotEmpty) Text('"${o.review}"', style: body(12.5, color: C.soft)),
+        ])),
+        _row(o.rating, null, size: 20),
+      ]));
+    }
+    final hasRider = o.partnerId != null;
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr('How was your order?'), style: body(15, w: FontWeight.w800)),
+        const SizedBox(height: 8),
+        _row(stars, (v) => setState(() => stars = v)),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic,
+          child: stars == 0
+              ? const SizedBox(width: double.infinity)
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (hasRider) ...[
+                    const SizedBox(height: 14),
+                    Text('Rate ${s.partner(o.partnerId)?.name ?? 'your rider'}', style: body(13.5, w: FontWeight.w700, color: C.soft)),
+                    const SizedBox(height: 6),
+                    _row(rider, (v) => setState(() => rider = v), size: 28),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(controller: note, maxLength: 200, maxLines: 2, decoration: const InputDecoration(hintText: 'Anything we should know? (optional)', counterText: '')),
+                  const SizedBox(height: 12),
+                  GButton(tr('Submit rating'), icon: Icons.send_rounded, onTap: () {
+                    s.rateOrder(o.id, stars, rider, note.text);
+                    toast(context, 'Thank you for your feedback 💚');
+                  }),
+                ]),
+        ),
+      ]),
+    );
+  }
 }
 
 class OrderDetailScreen extends StatelessWidget {
@@ -117,7 +215,7 @@ class OrderDetailScreen extends StatelessWidget {
               ClipOval(child: SizedBox(width: 48, height: 48, child: AppImage('assets/img/delivery.jpg'))),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(partner.name, style: body(15, w: FontWeight.w800)), Text('${partner.vehicle} · ⭐ ${partner.rating}', style: body(12, color: C.soft)),
+                Text(partner.name, style: body(15, w: FontWeight.w800)), Text('${partner.vehicle} · ⭐ ${partner.rating.toStringAsFixed(1)}', style: body(12, color: C.soft)),
               ])),
               Press(
                 onTap: () => launchUrl(Uri.parse('tel:${partner.phone}')),
@@ -130,7 +228,11 @@ class OrderDetailScreen extends StatelessWidget {
           const SizedBox(height: 12),
           _liveCard(s, o),
         ],
-        const SectionTitle('Items'),
+        if (o.status == OS.delivered) ...[
+          const SizedBox(height: 12),
+          RatingCard(o).rise(2),
+        ],
+        SectionTitle(tr('Items')),
         Panel(
           child: Column(children: [
             for (final it in o.items)
@@ -145,29 +247,25 @@ class OrderDetailScreen extends StatelessWidget {
                 ]),
               ),
             const Divider(height: 22),
-            _r('Subtotal', inr(o.subtotal)), _r('Delivery', o.deliveryFee == 0 ? 'FREE' : inr(o.deliveryFee)),
-            _r('Total', inr(o.total), bold: true),
-            _r('Payment', '${o.payMethod == 'cod' ? 'Cash on delivery' : 'Online'} · ${o.payStatus}'),
+            _r(tr('Subtotal'), inr(o.subtotal)), _r(tr('Delivery'), o.deliveryFee == 0 ? 'FREE' : inr(o.deliveryFee)),
+            _r(tr('Total'), inr(o.total), bold: true),
+            _r(tr('Payment'), '${o.payMethod == 'cod' ? 'Cash on delivery' : 'Online'} · ${o.payStatus}'),
           ]),
         ).rise(3),
-        const SectionTitle('Delivery address'),
+        SectionTitle(tr('Delivery address')),
         Panel(child: Row(children: [
           const Icon(Icons.location_on_rounded, color: C.leaf600), const SizedBox(width: 10),
           Expanded(child: Text('${o.address.label} · ${o.address.full}', style: body(13.5))),
         ])),
         const SizedBox(height: 18),
         if (o.status == OS.placed || o.status == OS.confirmed)
-          SoftButton('Cancel order', danger: true, icon: Icons.close_rounded, onTap: () async {
+          SoftButton(tr('Cancel order'), danger: true, icon: Icons.close_rounded, onTap: () async {
             if (await confirm(context, 'Cancel this order?', 'Items return to stock and you will not be charged for COD.', yes: 'Yes, cancel', danger: true)) {
               s.setStatus(o.id, OS.cancelled);
             }
           }),
         if (o.status == OS.delivered || cancelled)
-          GButton('Order again', icon: Icons.replay_rounded, onTap: () {
-            for (final it in o.items) { s.addToCart(it.productId, it.tier, it.count); }
-            Navigator.of(context).popUntil((r) => r.isFirst);
-            shellTab.value = 3;
-          }),
+          GButton(tr('Order again'), icon: Icons.replay_rounded, onTap: () => buyAgain(context, o)),
       ]),
     );
   }
@@ -175,18 +273,24 @@ class OrderDetailScreen extends StatelessWidget {
   Widget _liveCard(AppState s, Order o) {
     final has = o.riderLat != null && o.riderLng != null;
     final km = s.kmBetween(o.riderLat, o.riderLng, o.address.lat, o.address.lng);
+    LatLng? at(double? a, double? b) => a == null || b == null ? null : LatLng(a, b);
     return Panel(
       color: C.leaf50,
-      child: Row(children: [
-        const Icon(Icons.my_location_rounded, color: C.leaf600), const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Live tracking', style: body(14.5, w: FontWeight.w800)),
-          Text(has ? 'Rider seen ${ago(o.riderAt)}${km == null ? '' : ' · ${km.toStringAsFixed(1)} km away'}' : 'Waiting for the rider\'s location…', style: body(12.5, color: C.soft)),
-        ])),
-        if (has) Press(
-          onTap: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${o.riderLat},${o.riderLng}'), mode: LaunchMode.externalApplication),
-          child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(14)), child: Text('Map', style: body(12.5, w: FontWeight.w800, color: Colors.white))),
-        ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.my_location_rounded, color: C.leaf600), const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Live tracking'), style: body(14.5, w: FontWeight.w800)),
+            Text(has ? 'Rider seen ${ago(o.riderAt)}${km == null ? '' : ' · ${km.toStringAsFixed(1)} km away · ~${(km * 4 + 2).round()} min'}' : 'Waiting for the rider\'s location…', style: body(12.5, color: C.soft)),
+          ])),
+        ]),
+        if (has) ...[
+          const SizedBox(height: 12),
+          LiveMap(
+            rider: at(o.riderLat, o.riderLng), home: at(o.address.lat, o.address.lng),
+            store: at(s.settings.storeLat, s.settings.storeLng),
+          ),
+        ],
       ]),
     ).rise(2);
   }

@@ -1,3 +1,4 @@
+import '../customer/subscriptions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
@@ -44,6 +45,14 @@ class StaffProfile extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(s.session?.name ?? '', style: display(24, color: Colors.white)), Text('Employee ID · ${s.session?.id}', style: body(12.5, color: Colors.white70)),
               ])),
+            ]),
+          ).rise(1),
+          Panel(
+            onTap: () => go(context, const SubscriptionsAdminScreen()),
+            child: Row(children: [
+              const Icon(Icons.event_repeat_rounded, color: C.leaf600), const SizedBox(width: 12),
+              Expanded(child: Text('Subscriptions · tomorrow\'s list', style: body(14.5, w: FontWeight.w800))),
+              const Icon(Icons.chevron_right_rounded, color: C.mute),
             ]),
           ).rise(1),
           const SectionTitle('Your permissions'),

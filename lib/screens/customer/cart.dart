@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/lang.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
@@ -16,12 +17,12 @@ class CartScreen extends StatelessWidget {
       body: SafeArea(
         child: t.lines.isEmpty
             ? EmptyState('', 'Your basket is empty', image: 'assets/img/hero.jpg', hint: 'Add something fresh and it will show up here.',
-                action: GButton('Start shopping', expand: false, icon: Icons.storefront_rounded, onTap: () => shellTab.value = 0))
+                action: GButton(tr('Start shopping'), expand: false, icon: Icons.storefront_rounded, onTap: () => shellTab.value = 0))
             : Column(children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
                   child: Row(children: [
-                    Text('My cart', style: display(32)),
+                    Text(tr('My cart'), style: display(32)),
                     const Spacer(),
                     Pill('${s.cartCount} items', icon: Icons.shopping_bag_rounded),
                   ]),
@@ -63,11 +64,11 @@ class CartScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     Panel(
                       child: Column(children: [
-                        _row('Subtotal', inr(t.subtotal)),
-                        if (t.discount > 0) _row('You save', '− ${inr(t.discount)}', color: C.leaf600),
-                        _row('Delivery', t.free ? 'FREE' : inr(t.deliveryFee), color: t.free ? C.leaf600 : null),
+                        _row(tr('Subtotal'), inr(t.subtotal)),
+                        if (t.discount > 0) _row(tr('You save'), '− ${inr(t.discount)}', color: C.leaf600),
+                        _row(tr('Delivery'), t.free ? 'FREE' : inr(t.deliveryFee), color: t.free ? C.leaf600 : null),
                         const Divider(height: 22),
-                        _row('Total', inr(t.total), big: true),
+                        _row(tr('Total'), inr(t.total), big: true),
                       ]),
                     ),
                   ]),

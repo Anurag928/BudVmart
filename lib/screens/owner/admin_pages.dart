@@ -277,6 +277,38 @@ class DeliverySettingsScreen extends StatelessWidget {
         _slider('Free delivery above', '₹${st.freeAbove}', st.freeAbove.toDouble(), 0, 1000, (v) { st.freeAbove = (v / 10).round() * 10; s.saveSettings(); }),
         _slider('Max delivery radius', '${st.maxRadiusKm.toStringAsFixed(0)} km', st.maxRadiusKm, 1, 30, (v) { st.maxRadiusKm = v.roundToDouble(); s.saveSettings(); }),
         _slider('Partner payout / delivery', '₹${st.partnerPayout}', st.partnerPayout.toDouble(), 0, 100, (v) { st.partnerPayout = v.round(); s.saveSettings(); }),
+        _slider('Minimum order', st.minOrder == 0 ? 'No minimum' : '₹${st.minOrder}', st.minOrder.toDouble(), 0, 500, (v) { st.minOrder = (v / 10).round() * 10; s.saveSettings(); }),
+        const SectionTitle('Delivery pincodes'),
+        Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(st.pincodes.isEmpty ? 'Delivering to every pincode inside the radius.' : 'Only these pincodes can order:', style: body(13, color: C.soft)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final pin in st.pincodes)
+                InputChip(
+                  label: Text(pin, style: body(13, w: FontWeight.w800)),
+                  onDeleted: () { st.pincodes.remove(pin); s.saveSettings(); },
+                ),
+              ActionChip(
+                avatar: const Icon(Icons.add_rounded, size: 18, color: C.leaf700),
+                label: Text('Add pincode', style: body(13, w: FontWeight.w800, color: C.leaf700)),
+                onPressed: () async {
+                  final ctrl = TextEditingController();
+                  final pin = await showDialog<String>(context: context, builder: (c) => AlertDialog(
+                    title: const Text('Add pincode'),
+                    content: TextField(controller: ctrl, autofocus: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(hintText: '560038')),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+                      TextButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: const Text('Add')),
+                    ],
+                  ));
+                  if (pin == null || !RegExp(r'^\d{6}$').hasMatch(pin)) return;
+                  if (!st.pincodes.contains(pin)) { st.pincodes.add(pin); s.saveSettings(); }
+                },
+              ),
+            ]),
+          ]),
+        ),
         SectionTitle('Delivery partners', trailing: Pill('${s.partners.length}')),
         for (final p in s.partners.where((x) => x.status != 'approved'))
           Padding(

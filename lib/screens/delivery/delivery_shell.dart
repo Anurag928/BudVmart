@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' show Position;
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme.dart';
@@ -8,6 +9,7 @@ import '../../data/app_state.dart';
 import '../../models/models.dart';
 import '../../services/location_service.dart';
 import '../../widgets/common.dart';
+import '../../widgets/live_map.dart';
 import '../../widgets/notifications_screen.dart';
 import '../../widgets/role_shell.dart';
 
@@ -116,7 +118,7 @@ class DeliveryDashboard extends StatelessWidget {
               AnimatedNumber(earn, prefix: '₹', style: display(46, color: Colors.white)),
               const SizedBox(height: 12),
               Row(children: [
-                _stat('${doneToday.length}', 'Delivered'), _stat('${active.length}', 'Assigned'), _stat('⭐ ${s.meP?.rating ?? '-'}', 'Rating'),
+                _stat('${doneToday.length}', 'Delivered'), _stat('${active.length}', 'Assigned'), _stat('⭐ ${s.meP?.rating.toStringAsFixed(1) ?? '-'}', 'Rating'),
               ]),
             ]),
           ).rise(1),
@@ -279,6 +281,15 @@ class ActiveDelivery extends StatelessWidget {
           Text('${o.address.distanceKm.toStringAsFixed(1)} km · ~${(o.address.distanceKm * 4 + 5).round()} min', style: body(13, w: FontWeight.w700, color: C.leaf700)),
         ]),
         const SizedBox(height: 14),
+        if (o.address.lat != null && o.address.lng != null) ...[
+          LiveMap(
+            height: 200,
+            home: LatLng(o.address.lat!, o.address.lng!),
+            rider: o.riderLat == null || o.riderLng == null ? null : LatLng(o.riderLat!, o.riderLng!),
+            store: out || s.settings.storeLat == null || s.settings.storeLng == null ? null : LatLng(s.settings.storeLat!, s.settings.storeLng!),
+          ),
+          const SizedBox(height: 14),
+        ],
         Row(children: [
           Expanded(child: SoftButton('Call', icon: Icons.call_rounded, onTap: () => launchUrl(Uri.parse('tel:${o.contact.isNotEmpty ? o.contact : o.customerPhone}')))),
           const SizedBox(width: 10),
@@ -335,6 +346,8 @@ class DeliveryHistory extends StatelessWidget {
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 24), children: [
           Text('History', style: display(32)).rise(0),
           const SizedBox(height: 14),
+          _Earnings(done, s.settings.partnerPayout).rise(1),
+          const SizedBox(height: 10),
           Row(children: [
             Expanded(child: Panel(child: Column(children: [AnimatedNumber(done.length, style: display(28, color: C.leaf800)), Text('Deliveries', style: body(12, color: C.soft))]))),
             const SizedBox(width: 10),
@@ -384,7 +397,7 @@ class DeliveryProfile extends StatelessWidget {
           ).rise(1),
           const SizedBox(height: 14),
           Panel(child: Column(children: [
-            _row('Vehicle', p?.vehicle ?? '-'), _row('Rating', '⭐ ${p?.rating ?? '-'}'), _row('Status', (p?.active ?? false) ? 'Active' : 'Deactivated'),
+            _row('Vehicle', p?.vehicle ?? '-'), _row('Rating', '⭐ ${p?.rating.toStringAsFixed(1) ?? '-'}'), _row('Status', (p?.active ?? false) ? 'Active' : 'Deactivated'),
           ])).rise(2),
           const SizedBox(height: 16),
           SoftButton('End shift & sign out', danger: true, icon: Icons.logout_rounded, onTap: () async {
@@ -399,4 +412,55 @@ class DeliveryProfile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(a, style: body(13.5, color: C.soft)), Text(b, style: body(14, w: FontWeight.w800))]),
       );
+}
+
+
+/// Today / this week / this month earnings with a 7-day bar chart.
+class _Earnings extends StatelessWidget {
+  final List<Order> done; final int pay;
+  const _Earnings(this.done, this.pay);
+  static const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime at(Order o) => DateTime.fromMillisecondsSinceEpoch(o.at(OS.delivered));
+    int since(DateTime d) => done.where((o) => !at(o).isBefore(d)).length * pay;
+    final week = [for (var i = 6; i >= 0; i--) today.subtract(Duration(days: i))];
+    final per = [for (final d in week) done.where((o) { final t = at(o); return t.year == d.year && t.month == d.month && t.day == d.day; }).length * pay];
+    final top = per.fold(1, (a, b) => b > a ? b : a);
+    Widget stat(String label, int v) => Expanded(child: Column(children: [
+          AnimatedNumber(v, prefix: '₹', style: display(22, color: Colors.white)),
+          Text(label, style: body(11.5, color: Colors.white70)),
+        ]));
+    return Aurora(
+      colors: const [C.leaf900, C.leaf600],
+      child: Column(children: [
+        Row(children: [
+          stat('Today', since(today)),
+          stat('This week', since(today.subtract(Duration(days: today.weekday - 1)))),
+          stat('This month', since(DateTime(now.year, now.month))),
+        ]),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 90,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: per[i] / top), duration: Duration(milliseconds: 600 + i * 70), curve: Curves.easeOutCubic,
+                  builder: (_, v, __) => Container(
+                    height: 60 * v + 3, margin: const EdgeInsets.symmetric(horizontal: 7),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(7), color: i == 6 ? C.marigold : Colors.white.withOpacity(.35)),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(days[week[i].weekday - 1], style: body(11, w: FontWeight.w800, color: Colors.white70)),
+              ])),
+          ]),
+        ),
+      ]),
+    );
+  }
 }

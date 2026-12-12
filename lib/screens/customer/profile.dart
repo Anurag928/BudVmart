@@ -1,10 +1,14 @@
+import '../shared/privacy_policy.dart';
 import 'package:flutter/material.dart';
+import '../../core/lang.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../models/models.dart';
 import '../../services/location_service.dart';
+import 'subscriptions.dart';
 import '../../widgets/common.dart';
+import '../../widgets/language_button.dart';
 import '../../widgets/notifications_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -14,7 +18,7 @@ class ProfileScreen extends StatelessWidget {
     final s = context.watch<AppState>();
     final name = s.customerName;
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: Text(tr('Profile'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(18, 4, 18, 30), children: [
         Aurora(
           child: Row(children: [
@@ -28,18 +32,21 @@ class ProfileScreen extends StatelessWidget {
         ).rise(0),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _stat('${s.myOrders.length}', 'Orders')), const SizedBox(width: 10),
-          Expanded(child: _stat('${s.wishlist.length}', 'Wishlist')), const SizedBox(width: 10),
+          Expanded(child: _stat('${s.myOrders.length}', tr('Orders'))), const SizedBox(width: 10),
+          Expanded(child: _stat('${s.wishlist.length}', tr('Wishlist'))), const SizedBox(width: 10),
           Expanded(child: _stat(inr(s.myOrders.where((o) => o.status == OS.delivered).fold(0, (a, o) => a + o.total)), 'Spent')),
         ]).rise(1),
         const SizedBox(height: 14),
-        _item(context, Icons.location_on_rounded, 'Delivery address', s.address.line1.isEmpty ? 'Add your address' : s.address.full, () => go(context, const AddressScreen())),
-        _item(context, Icons.notifications_rounded, 'Notifications', '${s.unread} unread', () => go(context, const NotificationsScreen())),
-        _item(context, Icons.favorite_rounded, 'Wishlist', '${s.wishlist.length} saved items', () => go(context, const WishlistScreen())),
-        _item(context, Icons.photo_library_rounded, 'Image credits', 'Photo sources and licences', () => go(context, const ImageCreditsScreen())),
+        _item(context, Icons.location_on_rounded, tr('Delivery address'), s.address.line1.isEmpty ? 'Add your address' : s.address.full, () => go(context, const AddressScreen())),
+        _item(context, Icons.notifications_rounded, tr('Notifications'), '${s.unread} unread', () => go(context, const NotificationsScreen())),
+        _item(context, Icons.event_repeat_rounded, tr('My subscriptions'), s.mySubscriptions.isEmpty ? 'Daily milk, flowers and more' : '${s.mySubscriptions.where((x) => x.active).length} active', () => go(context, const MySubscriptionsScreen())),
+        _item(context, Icons.favorite_rounded, tr('Wishlist'), '${s.wishlist.length} saved items', () => go(context, const WishlistScreen())),
+        _item(context, Icons.translate_rounded, tr('Language'), Lang.names[Lang.code]!, () => pickLanguage(context)),
+        _item(context, Icons.privacy_tip_rounded, tr('Privacy policy'), 'What we collect and why', () => go(context, const PrivacyPolicyScreen())),
+        _item(context, Icons.photo_library_rounded, tr('Image credits'), 'Photo sources and licences', () => go(context, const ImageCreditsScreen())),
         const SizedBox(height: 14),
-        SoftButton('Sign out', danger: true, icon: Icons.logout_rounded, onTap: () async {
-          if (await confirm(context, 'Sign out?', 'You can sign back in anytime with an OTP.', yes: 'Sign out')) {
+        SoftButton(tr('Sign out'), danger: true, icon: Icons.logout_rounded, onTap: () async {
+          if (await confirm(context, 'Sign out?', 'You can sign back in anytime with an OTP.', yes: tr('Sign out'))) {
             if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
             s.signOut();
           }
@@ -119,7 +126,7 @@ class _AddressScreenState extends State<AddressScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Delivery address')),
+        appBar: AppBar(title: Text(tr('Delivery address'))),
         body: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 30), children: [
           Field('Your name', ctrl: name, hint: 'Priya Sharma'),
           Text('SAVE AS', style: body(11, w: FontWeight.w800, color: C.soft)),
@@ -163,7 +170,7 @@ class _AddressScreenState extends State<AddressScreen> {
           Slider(value: km, min: 0.5, max: 20, divisions: 39, activeColor: C.leaf600, onChanged: (v) => setState(() => km = v)),
           Text('Delivery fee is calculated from this distance. Using your location sets it automatically once the store location is set.', style: body(12, color: C.mute)),
           const SizedBox(height: 20),
-          GButton('Save address', icon: Icons.check_rounded, onTap: () {
+          GButton(tr('Save address'), icon: Icons.check_rounded, onTap: () {
             s.setAddress(Address(label: label, line1: line1.text.trim(), area: area.text.trim(), pincode: pin.text.trim(), distanceKm: km, lat: lat, lng: lng), name: name.text);
             Navigator.pop(context);
             toast(context, 'Address saved');
@@ -179,7 +186,7 @@ class WishlistScreen extends StatelessWidget {
     final s = context.watch<AppState>();
     final items = s.products.where((p) => s.wishlist.contains(p.id)).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Wishlist')),
+      appBar: AppBar(title: Text(tr('Wishlist'))),
       body: items.isEmpty
           ? const EmptyState('', 'Nothing saved yet', image: 'assets/img/p8.jpg', hint: 'Tap the heart on any product to save it.')
           : ListView.separated(
@@ -222,7 +229,7 @@ class ImageCreditsScreen extends StatelessWidget {
   ];
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Image credits')),
+        appBar: AppBar(title: Text(tr('Image credits'))),
         body: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 30), children: [
           Text('Product photos are from Wikimedia Commons under free licences. Thank you to the photographers.', style: body(13, color: C.soft)),
           const SizedBox(height: 12),

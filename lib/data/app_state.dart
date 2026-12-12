@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config.dart';
+import '../core/lang.dart';
 import '../models/models.dart';
 import '../services/firebase_service.dart';
 import '../services/location_service.dart';
@@ -36,6 +37,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Settings settings = Settings();
   List<Notice> notices = [];
   List<CartLine> cart = [];
+  List<Subscription> subscriptions = [];
+  List<String> recentSearches = [];
   Address address = Address();
   List<String> wishlist = [];
   String customerName = 'Guest';
@@ -76,7 +79,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await FirebaseService.init();
     if (FirebaseService.enabled) {
       // With Firebase, private data comes only from the server, for the person who is signed in.
-      orders = []; staff = []; partners = []; notices = [];
+      orders = []; staff = []; partners = []; notices = []; subscriptions = [];
       // Stay signed in: the Firebase login on the phone decides, even if the app's own copy was lost.
       final user = await FirebaseService.restoredUser();
       session = user == null ? null : (session ?? _sessionFor(user));
@@ -141,6 +144,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     installedAt = (m['installedAt'] as num?)?.toInt() ?? 0;
     customerName = m['customerName'] ?? 'Guest';
     notificationsAsked = m['notificationsAsked'] == true;
+    recentSearches = ((m['recentSearches'] ?? []) as List).cast<String>();
+    Lang.code = m['lang'] ?? 'en';
+    subscriptions = l('subscriptions', Subscription.fromMap);
   }
 
   void _save() {
@@ -152,6 +158,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       'notices': notices.take(300).map((e) => e.toMap()).toList(), 'cart': cart.map((e) => e.toMap()).toList(),
       'settings': settings.toMap(), 'address': address.toMap(), 'wishlist': wishlist, 'customerName': customerName,
       'session': session?.toMap(), 'readIds': readIds.toList(), 'onboarded': onboarded.toList(), 'installedAt': installedAt, 'signedInAt': signedInAt, 'notificationsAsked': notificationsAsked,
+      'recentSearches': recentSearches, 'lang': Lang.code, 'subscriptions': subscriptions.map((e) => e.toMap()).toList(),
       'notifiedIds': ni.length > 400 ? ni.sublist(ni.length - 400) : ni,
     }));
   }
@@ -236,23 +243,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _changed();
     }
     void partnersFrom(List<Map<String, dynamic>> rows) { partners = rows.map(Partner.fromMap).toList(); _changed(); }
+    void subsFrom(List<Map<String, dynamic>> rows) { subscriptions = rows.map(Subscription.fromMap).toList(); _changed(); }
 
     void crewStreams(List<Object> noticeAudiences) {
       add(FirebaseService.listen('orders', ordersFrom));
       add(FirebaseService.listen('notices', noticesFrom, field: 'audience', whereIn: noticeAudiences));
       add(FirebaseService.listen('partners', partnersFrom));
+      if (me.role == 'staff') add(FirebaseService.listen('subscriptions', subsFrom));
     }
 
     switch (me.role) {
       case 'customer':
         add(FirebaseService.listen('orders', ordersFrom, field: 'customerPhone', equals: me.id));
         add(FirebaseService.listen('notices', noticesFrom, field: 'audience', whereIn: [me.id, 'customers']));
+        add(FirebaseService.listen('subscriptions', subsFrom, field: 'customerId', equals: me.id));
         add(FirebaseService.listen('partners', partnersFrom));
       case 'owner':
         add(FirebaseService.listen('orders', ordersFrom));
-        add(FirebaseService.listen('notices', noticesFrom, field: 'audience', whereIn: ['staff', 'owner']));
+        add(FirebaseService.listen('notices', noticesFrom, field: 'audience', whereIn: ['staff', 'owner', 'customers']));
         add(FirebaseService.listen('partners', partnersFrom));
         add(FirebaseService.listen('staff', (rows) { staff = rows.map(Staff.fromMap).toList(); _changed(); }));
+        add(FirebaseService.listen('subscriptions', subsFrom));
         _runSeeders();
       case 'staff':
         add(FirebaseService.listenDoc('staff', me.id.toLowerCase(), (m) {
@@ -444,7 +455,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     // Change the screen first; anything that needs the network finishes in the background.
     _stopPrivateSync();
     session = null;
-    if (FirebaseService.enabled) { orders = []; staff = []; partners = []; notices = []; }
+    if (FirebaseService.enabled) { orders = []; staff = []; partners = []; notices = []; subscriptions = []; }
     _changed(); // also drops every push topic
     NotificationService.cancelAll();
     await FirebaseService.signOut();
@@ -619,6 +630,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     PushService.send(audience, title, body);
   }
 
+  /// Delivery windows that can still be picked: the next two hours-plus slots today, then tomorrow's.
+  List<String> get slotChoices {
+    final now = DateTime.now();
+    const windows = [(7, 9), (11, 13), (17, 19), (19, 21)];
+    String f(int h) => h == 12 ? '12 PM' : h > 12 ? '${h - 12} PM' : '$h AM';
+    return [
+      'Now · ~45 min',
+      for (final w in windows) if (w.$1 > now.hour + 1) 'Today · ${f(w.$1)} – ${f(w.$2)}',
+      for (final w in windows) 'Tomorrow · ${f(w.$1)} – ${f(w.$2)}',
+    ];
+  }
+
+  /// Why the cart cannot be ordered right now, or null if it can.
+  String? orderBlocker(CartTotals t) {
+    if (!settings.storeOpen) return 'Store is closed right now';
+    if (settings.minOrder > 0 && t.subtotal < settings.minOrder) return 'Minimum order is ₹${settings.minOrder}. Add ₹${settings.minOrder - t.subtotal} more';
+    if (address.pincode.isNotEmpty && !settings.deliversTo(address.pincode)) return 'Sorry, we do not deliver to ${address.pincode} yet';
+    if (address.distanceKm > settings.maxRadiusKm) return 'Sorry, we deliver within ${settings.maxRadiusKm.toStringAsFixed(0)} km only';
+    return null;
+  }
+
   Order placeOrder({required String payMethod, required String payStatus, required String slot, String? paymentId}) {
     final t = totals();
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -770,4 +802,185 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         final d = DateTime.fromMillisecondsSinceEpoch(o.createdAt);
         return d.year == day.year && d.month == day.month && d.day == day.day;
       }).toList();
+
+  List<int> ordersByHour() {
+    final h = List.filled(24, 0);
+    for (final o in orders.where((o) => o.status != OS.cancelled)) { h[DateTime.fromMillisecondsSinceEpoch(o.createdAt).hour]++; }
+    return h;
+  }
+
+  // ------------------------------------------------------------------ reorder & usuals
+  /// Puts every still-available item of a past order back in the cart. Returns how many lines were added.
+  int reorder(Order o) {
+    var n = 0;
+    for (final i in o.items) {
+      final p = product(i.productId);
+      if (p == null || !p.available || p.out || !p.tiers.any((t) => t.label == i.tier)) continue;
+      final f = cart.where((l) => l.productId == i.productId && l.tier == i.tier).firstOrNull;
+      if (f != null) { f.count += i.count; } else { cart.add(CartLine(i.productId, i.tier, i.count)); }
+      n++;
+    }
+    _changed();
+    return n;
+  }
+
+  /// Products this customer orders most, newest favourites first.
+  List<Product> get usuals {
+    final c = <String, int>{};
+    for (final o in myOrders.where((o) => o.status != OS.cancelled)) {
+      for (final i in o.items) { c[i.productId] = (c[i.productId] ?? 0) + i.count; }
+    }
+    final ids = c.keys.toList()..sort((a, b) => c[b]!.compareTo(c[a]!));
+    return ids.map(product).whereType<Product>().where((p) => p.available).take(10).toList();
+  }
+
+  // ------------------------------------------------------------------ search
+  void rememberSearch(String q) {
+    q = q.trim();
+    if (q.length < 2) return;
+    recentSearches.remove(q);
+    recentSearches.insert(0, q);
+    if (recentSearches.length > 8) recentSearches = recentSearches.sublist(0, 8);
+    _save();
+    notifyListeners();
+  }
+
+  void setLanguage(String code) {
+    Lang.code = code;
+    _save();
+    notifyListeners();
+  }
+
+  void clearSearches() { recentSearches.clear(); _save(); notifyListeners(); }
+
+  /// Best sellers across all orders this phone can see, falling back to featured items.
+  List<Product> get popular {
+    final c = <String, int>{};
+    for (final o in orders) { for (final i in o.items) { c[i.productId] = (c[i.productId] ?? 0) + i.count; } }
+    final list = shelf.toList()..sort((a, b) => (c[b.id] ?? (b.featured ? 1 : 0)).compareTo(c[a.id] ?? (a.featured ? 1 : 0)));
+    return list.take(8).toList();
+  }
+
+  /// Search that forgives small spelling mistakes ("tamato", "spinch").
+  List<Product> search(String q, {String cat = ''}) {
+    final words = q.toLowerCase().trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final pool = shelf.where((p) => cat.isEmpty || p.category == cat).toList();
+    if (words.isEmpty) return pool;
+    int score(Product p) {
+      final hay = '${p.name} ${p.category} ${p.description}'.toLowerCase();
+      final tokens = hay.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toList();
+      var total = 0;
+      for (final w in words) {
+        if (p.name.toLowerCase().contains(w)) { total += 3; continue; }
+        if (hay.contains(w)) { total += 2; continue; }
+        final allowed = w.length <= 4 ? 1 : 2;
+        if (tokens.any((t) => _near(w, t.length > w.length + 1 ? t.substring(0, w.length) : t, allowed))) { total += 1; continue; }
+        return 0;
+      }
+      return total;
+    }
+    final scored = [for (final p in pool) (p, score(p))].where((e) => e.$2 > 0).toList()..sort((a, b) => b.$2.compareTo(a.$2));
+    return scored.map((e) => e.$1).toList();
+  }
+
+  static bool _near(String a, String b, int max) {
+    if ((a.length - b.length).abs() > max) return false;
+    var prev = List.generate(b.length + 1, (i) => i);
+    for (var i = 1; i <= a.length; i++) {
+      final cur = [i, ...List.filled(b.length, 0)];
+      for (var j = 1; j <= b.length; j++) {
+        cur[j] = [prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)].reduce(min);
+      }
+      prev = cur;
+    }
+    return prev[b.length] <= max;
+  }
+
+  // ------------------------------------------------------------------ ratings
+  /// Customer rates a delivered order (and its rider). Each order can be rated once.
+  void rateOrder(String orderId, int stars, int riderStars, String review) {
+    final o = orders.where((x) => x.id == orderId).firstOrNull;
+    if (o == null || o.rating > 0 || o.status != OS.delivered) return;
+    o.rating = stars.clamp(1, 5); o.riderRating = riderStars.clamp(0, 5); o.review = review.trim();
+    FirebaseService.set('orders', o.id, o.toMap());
+    for (final id in o.items.map((i) => i.productId).toSet()) {
+      final p = product(id);
+      if (p == null) continue;
+      p.ratingSum += o.rating; p.ratingCount++;
+      FirebaseService.addRating('products', p.id, 'ratingSum', 'ratingCount', o.rating);
+    }
+    final r = partner(o.partnerId);
+    if (r != null && o.riderRating > 0) {
+      r.ratingSum += o.riderRating; r.ratingCount++;
+      FirebaseService.addRating('partners', r.id, 'ratingSum', 'ratingCount', o.riderRating);
+    }
+    if (o.rating <= 2) _notify('owner', 'Low rating ⭐${o.rating}', '#${o.id}${o.review.isEmpty ? '' : ': "${o.review}"'}', kind: 'system');
+    _changed();
+  }
+
+  // ------------------------------------------------------------------ owner broadcast
+  void broadcast(String title, String body) {
+    _notify('customers', title.trim(), body.trim(), kind: 'offer');
+    _changed();
+  }
+
+  // ------------------------------------------------------------------ subscriptions
+  List<Subscription> get mySubscriptions => subscriptions.where((x) => x.customerId == session?.id).toList();
+
+  void saveSubscription(Subscription x) {
+    final i = subscriptions.indexWhere((e) => e.id == x.id);
+    i >= 0 ? subscriptions[i] = x : subscriptions.add(x);
+    FirebaseService.set('subscriptions', x.id, x.toMap());
+    _changed();
+  }
+
+  Subscription newSubscription(String productId, String tier, int count, String frequency) => Subscription(
+        id: _uid('sub'), customerId: session?.id ?? '', customerName: customerName, contact: session?.phone ?? '',
+        productId: productId, tier: tier, count: count, frequency: frequency,
+        startAt: DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch, address: Address.fromMap(address.toMap()));
+
+  void deleteSubscription(String id) {
+    subscriptions.removeWhere((e) => e.id == id);
+    FirebaseService.delete('subscriptions', id);
+    _changed();
+  }
+
+  void toggleSkip(Subscription x, DateTime d) {
+    final k = Subscription.day(d);
+    x.skips.contains(k) ? x.skips.remove(k) : x.skips.add(k);
+    x.skips.removeWhere((e) => e.compareTo(Subscription.day(DateTime.now())) < 0);
+    saveSubscription(x);
+  }
+
+  /// Subscriptions due on [d] that have no order yet.
+  List<Subscription> dueOn(DateTime d) =>
+      subscriptions.where((x) => x.dueOn(d) && x.lastMadeFor != Subscription.day(d) && product(x.productId) != null).toList();
+
+  /// Owner / staff: turn the day's subscriptions into normal cash-on-delivery orders.
+  int makeSubscriptionOrders(DateTime d) {
+    var n = 0;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final x in dueOn(d)) {
+      final p = product(x.productId)!;
+      final t = p.tiers.where((e) => e.label == x.tier).firstOrNull ?? p.tiers.first;
+      final sub = t.price * x.count;
+      final o = Order(
+        id: 'BM${100000 + _rand.nextInt(899999)}', customerPhone: x.customerId, customerName: x.customerName,
+        items: [OrderItem(productId: p.id, name: p.name, emoji: p.emoji, image: p.image, tier: t.label, qty: t.qty, price: t.price, count: x.count)],
+        address: x.address, subtotal: sub, deliveryFee: 0, discount: 0, total: sub, contact: x.contact,
+        payMethod: 'cod', payStatus: 'pending', slot: 'Subscription · ${Subscription.day(d)} · 6 – 8 AM', subscriptionId: x.id,
+        status: OS.confirmed, timeline: [TimelineEntry(OS.placed, now), TimelineEntry(OS.confirmed, now)], createdAt: now,
+      );
+      orders.insert(0, o);
+      FirebaseService.set('orders', o.id, o.toMap());
+      p.stock = max(0, double.parse((p.stock - t.qty * x.count).toStringAsFixed(2)));
+      FirebaseService.set('products', p.id, p.toMap());
+      x.lastMadeFor = Subscription.day(d);
+      FirebaseService.set('subscriptions', x.id, x.toMap());
+      _notify(x.customerId, 'Subscription order 🥛', '${p.name} × ${x.count} is scheduled for ${Subscription.day(d)} morning.');
+      n++;
+    }
+    _changed();
+    return n;
+  }
 }
