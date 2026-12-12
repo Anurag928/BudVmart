@@ -1,13 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/notifications_screen.dart';
-import '../../widgets/role_shell.dart';
 import 'category_products.dart';
 import 'product_card.dart';
 import 'product_detail.dart';
@@ -125,24 +123,11 @@ class HomeScreen extends StatelessWidget {
             SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 18), sliver: ProductGrid(offers)),
           ],
           SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 0), child: const SectionTitle('Everything fresh'))),
-          SliverPadding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 24), sliver: ProductGrid(s.shelf)),
+          SliverPadding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 110), sliver: ProductGrid(s.shelf)),
         ]),
       ),
-      floatingActionButton: s.cartCount == 0
-          ? null
-          : Press(
-              onTap: () => shellTab.value = 3,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(22),
-                    boxShadow: [BoxShadow(color: C.leaf600.withOpacity(.45), blurRadius: 24, offset: const Offset(0, 10), spreadRadius: -6)]),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.shopping_bag_rounded, color: Colors.white, size: 20), const SizedBox(width: 8),
-                  Text('${s.cartCount} items · ${inr(s.totals().subtotal)}', style: body(14, w: FontWeight.w800, color: Colors.white)),
-                  const SizedBox(width: 8), const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
-                ]),
-              ),
-            ).animate().slideY(begin: 1, duration: 350.ms, curve: Curves.easeOutBack).fadeIn(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: const CartBar(),
     );
   }
 }

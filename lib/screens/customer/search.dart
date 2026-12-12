@@ -53,11 +53,13 @@ class _SearchScreenState extends State<SearchScreen> {
             child: res.isEmpty
                 ? EmptyState('', 'Nothing found', image: 'assets/img/cat_groceries.jpg', hint: q.isEmpty ? 'Try a product or category' : 'No match for "$q". Try another word.')
                 : CustomScrollView(slivers: [
-                    SliverPadding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), sliver: ProductGrid(res)),
+                    SliverPadding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 110), sliver: ProductGrid(res)),
                   ]),
           ),
         ]),
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: const CartBar(),
     );
   }
 

@@ -4,6 +4,7 @@ import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/role_shell.dart';
 import 'product_detail.dart';
 
 class ProductCard extends StatefulWidget {
@@ -21,7 +22,7 @@ class _ProductCardState extends State<ProductCard> {
     final s = context.watch<AppState>();
     if (p.tiers.isEmpty) return const SizedBox.shrink();
     final t = p.tiers[sel.clamp(0, p.tiers.length - 1)];
-    final inCart = s.countOf(p.id);
+    final inCart = s.countFor(p.id, t.label);
     return Panel(
       padding: const EdgeInsets.all(10),
       onTap: () => go(context, ProductDetailScreen(p.id)),
@@ -86,15 +87,23 @@ class _ProductCardState extends State<ProductCard> {
               ),
             ]),
           ),
-          Press(
-            onTap: p.out ? null : () { s.addToCart(p.id, t.label); toast(context, '${p.name} · ${t.label} added'); },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(14)),
-              child: inCart > 0
-                  ? Text('+ $inCart', style: body(13, w: FontWeight.w900, color: Colors.white))
-                  : Text('Add', style: body(13, w: FontWeight.w900, color: Colors.white)),
-            ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
+            child: inCart > 0
+                ? MiniStepper(
+                    key: const ValueKey('step'), value: inCart,
+                    onChanged: (n) => s.setCount(p.id, t.label, n),
+                  )
+                : Press(
+                    key: const ValueKey('add'),
+                    onTap: p.out ? null : () => s.addToCart(p.id, t.label),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                      decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(14)),
+                      child: Text(p.out ? 'Sold out' : 'Add', style: body(13, w: FontWeight.w900, color: Colors.white)),
+                    ),
+                  ),
           ),
         ]),
       ]),
@@ -110,4 +119,89 @@ class ProductGrid extends StatelessWidget {
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: .66),
         delegate: SliverChildBuilderDelegate((_, i) => ProductCard(items[i], index: i), childCount: items.length),
       );
+}
+
+
+/// Compact − count + control used on product cards once an item is in the cart.
+class MiniStepper extends StatelessWidget {
+  final int value; final ValueChanged<int> onChanged;
+  const MiniStepper({super.key, required this.value, required this.onChanged});
+  @override
+  Widget build(BuildContext context) {
+    Widget b(IconData i, int n) => Press(
+          onTap: () => onChanged(n),
+          child: SizedBox(width: 30, height: 34, child: Icon(i, color: Colors.white, size: 18)),
+        );
+    return Container(
+      decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(14)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        b(Icons.remove_rounded, value - 1),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          transitionBuilder: (c, a) => SlideTransition(
+            position: Tween(begin: const Offset(0, .5), end: Offset.zero).animate(a),
+            child: FadeTransition(opacity: a, child: c),
+          ),
+          child: SizedBox(
+            key: ValueKey(value), width: 22,
+            child: Text('$value', textAlign: TextAlign.center, style: body(14, w: FontWeight.w900, color: Colors.white)),
+          ),
+        ),
+        b(Icons.add_rounded, value + 1),
+      ]),
+    );
+  }
+}
+
+/// Floating "N items · ₹X  View cart" bar shown on any shopping screen while the cart has items.
+class CartBar extends StatelessWidget {
+  const CartBar({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final show = s.cartCount > 0;
+    return AnimatedSlide(
+      offset: show ? Offset.zero : const Offset(0, 1.6),
+      duration: const Duration(milliseconds: 380), curve: show ? Curves.easeOutBack : Curves.easeIn,
+      child: AnimatedOpacity(
+        opacity: show ? 1 : 0, duration: const Duration(milliseconds: 250),
+        child: IgnorePointer(
+          ignoring: !show,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Press(
+              onTap: () {
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                shellTab.value = 3;
+              },
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
+                decoration: BoxDecoration(
+                  gradient: C.brand, borderRadius: BorderRadius.circular(20),
+                  boxShadow: [BoxShadow(color: C.leaf600.withOpacity(.45), blurRadius: 24, offset: const Offset(0, 10), spreadRadius: -6)],
+                ),
+                child: Row(children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: Colors.white.withOpacity(.18), borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.shopping_bag_rounded, color: Colors.white, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text('${s.cartCount} item${s.cartCount == 1 ? '' : 's'}', style: body(12, w: FontWeight.w700, color: Colors.white.withOpacity(.85))),
+                      Text(inr(s.totals().subtotal), style: body(16, w: FontWeight.w900, color: Colors.white)),
+                    ]),
+                  ),
+                  Text('View cart', style: body(14, w: FontWeight.w800, color: Colors.white)),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

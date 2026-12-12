@@ -59,8 +59,10 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
         if (items.isEmpty)
           const SliverFillRemaining(hasScrollBody: false, child: EmptyState('', 'Restocking soon', image: 'assets/img/cat_vegetables.jpg', hint: 'Nothing available in this category right now.'))
         else
-          SliverPadding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 24), sliver: ProductGrid(items)),
+          SliverPadding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 110), sliver: ProductGrid(items)),
       ]),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: const CartBar(),
     );
   }
 }

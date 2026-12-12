@@ -496,6 +496,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _changed();
   }
 
+  int countFor(String productId, String tier) => cart.where((l) => l.productId == productId && l.tier == tier).fold(0, (a, l) => a + l.count);
+
   int countOf(String productId) => cart.where((l) => l.productId == productId).fold(0, (a, l) => a + l.count);
 
   void toggleWish(String id) {
