@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,7 +42,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Set<String> readIds = {};
   Set<String> notifiedIds = {};
   Set<String> onboarded = {};
-  int installedAt = 0;
+  int installedAt = 0, signedInAt = 0;
 
   final List<StreamSubscription> _privateSubs = [];
   final Map<String, void Function()> _seeders = {};
@@ -75,7 +76,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (FirebaseService.enabled) {
       // With Firebase, private data comes only from the server, for the person who is signed in.
       orders = []; staff = []; partners = []; notices = [];
-      if (session != null && !FirebaseService.signedIn) session = null;
+      // Stay signed in: the Firebase login on the phone decides, even if the app's own copy was lost.
+      final user = await FirebaseService.restoredUser();
+      session = user == null ? null : (session ?? _sessionFor(user));
       _startPublicSync();
       if (session != null) _startPrivateSync();
     }
@@ -83,6 +86,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _save();
     notifyListeners();
   }
+
+  Session? _sessionFor(User u) {
+    final mail = (u.email ?? '').toLowerCase();
+    if (mail.endsWith('@staff.budvmart.app')) {
+      final id = mail.split('@').first.toUpperCase();
+      return Session('staff', id, id);
+    }
+    if (mail.endsWith('@rider.budvmart.app')) {
+      final id = mail.split('@').first;
+      return Session('delivery', id, id.substring(1), id.substring(1));
+    }
+    if (u.providerData.any((p) => p.providerId == 'password')) return Session('owner', mail, 'Store Owner');
+    return Session('customer', u.uid, customerName, u.phoneNumber);
+  }
+
+  /// True while a restored staff / rider login is still fetching its approval status.
+  bool get crewLoading => FirebaseService.enabled && !_crewDocSeen && (session?.role == 'staff' || session?.role == 'delivery');
 
   void _seed() {
     products = seedProducts(); categories = seedCategories(); banners = seedBanners();
@@ -106,12 +126,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void _load(Map m) {
     List<T> l<T>(String k, T Function(Map) f) => ((m[k] ?? []) as List).map((e) => f(e as Map)).toList();
+    if (m['session'] != null) session = Session.fromMap(m['session']);
+    signedInAt = (m['signedInAt'] as num?)?.toInt() ?? 0;
     products = l('products', Product.fromMap); categories = l('categories', ShopCategory.fromMap);
     orders = l('orders', Order.fromMap); staff = l('staff', Staff.fromMap); partners = l('partners', Partner.fromMap);
     banners = l('banners', PromoBanner.fromMap); notices = l('notices', Notice.fromMap); cart = l('cart', CartLine.fromMap);
     if (m['settings'] != null) settings = Settings.fromMap(m['settings']);
     if (m['address'] != null) address = Address.fromMap(m['address']);
-    if (m['session'] != null) session = Session.fromMap(m['session']);
     wishlist = ((m['wishlist'] ?? []) as List).cast<String>();
     readIds = ((m['readIds'] ?? []) as List).cast<String>().toSet();
     notifiedIds = ((m['notifiedIds'] ?? []) as List).cast<String>().toSet();
@@ -128,7 +149,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       'partners': partners.map((e) => e.toMap()).toList(), 'banners': banners.map((e) => e.toMap()).toList(),
       'notices': notices.take(300).map((e) => e.toMap()).toList(), 'cart': cart.map((e) => e.toMap()).toList(),
       'settings': settings.toMap(), 'address': address.toMap(), 'wishlist': wishlist, 'customerName': customerName,
-      'session': session?.toMap(), 'readIds': readIds.toList(), 'onboarded': onboarded.toList(), 'installedAt': installedAt,
+      'session': session?.toMap(), 'readIds': readIds.toList(), 'onboarded': onboarded.toList(), 'installedAt': installedAt, 'signedInAt': signedInAt,
       'notifiedIds': ni.length > 400 ? ni.sublist(ni.length - 400) : ni,
     }));
   }
@@ -137,7 +158,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _fireNotifications();
     _save();
     // keep the device subscribed to exactly the push topics this person should receive
-    PushService.setAudiences(session == null ? {} : audiences);
+    if (!crewLoading) PushService.setAudiences(session == null ? {} : audiences);
     notifyListeners();
   }
 
@@ -145,7 +166,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void _fireNotifications() {
     if (session == null) return;
     final auds = audiences;
-    final fresh = notices.where((n) => auds.contains(n.audience) && !notifiedIds.contains(n.id) && n.at >= installedAt).toList()
+    final fresh = notices.where((n) => auds.contains(n.audience) && !notifiedIds.contains(n.id) && n.at >= installedAt && n.at >= signedInAt).toList()
       ..sort((a, b) => a.at.compareTo(b.at));
     for (final n in fresh) {
       notifiedIds.add(n.id);
@@ -258,6 +279,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // ------------------------------------------------------------------ auth
   void _signedIn(Session s) {
     session = s;
+    signedInAt = DateTime.now().millisecondsSinceEpoch;
     NotificationService.requestPermission();
     _startPrivateSync();
     _runSeeders();
@@ -418,12 +440,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> signOut() async {
+    // Change the screen first; anything that needs the network finishes in the background.
     _stopPrivateSync();
-    await FirebaseService.signOut();
     session = null;
-    await PushService.setAudiences({});
     if (FirebaseService.enabled) { orders = []; staff = []; partners = []; notices = []; }
-    _changed();
+    _changed(); // also drops every push topic
+    NotificationService.cancelAll();
+    await FirebaseService.signOut();
   }
 
   /// A customer who has just signed up for the first time still has to give name + location.

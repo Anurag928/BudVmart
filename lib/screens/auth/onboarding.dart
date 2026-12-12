@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../models/models.dart';
+import '../../services/firebase_service.dart';
 import '../../services/location_service.dart';
 import '../../widgets/common.dart';
 
@@ -23,6 +24,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   double km = 3;
   bool locating = false;
   String? note;
+  int step = 0; // 0 welcome · 1 name and mobile · 2 location and address
+
+  void toAddress() {
+    if (name.text.trim().isEmpty) { toast(context, 'Please tell us your name', error: true); return; }
+    if (needsPhone && phone.text.replaceAll(' ', '').length != 10) { toast(context, 'Enter your 10-digit mobile number so riders can call you', error: true); return; }
+    FocusScope.of(context).unfocus();
+    setState(() => step = 2);
+  }
 
   Future<void> detect() async {
     setState(() { locating = true; note = null; });
@@ -88,7 +97,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Welcome to BudvMart', style: display(34, color: Colors.white)).rise(0),
               const SizedBox(height: 6),
-              Text('Two quick things and you are ready to shop.', style: body(14, color: Colors.white70)).rise(1),
+              Text(const ['Let\'s set up your account.', 'Step 1 of 2 · About you', 'Step 2 of 2 · Where to deliver'][step], style: body(14, color: Colors.white70)).rise(1),
             ]),
           ),
           Transform.translate(
@@ -97,13 +106,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Panel(
                 padding: const EdgeInsets.all(20),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('1 · Your name', style: body(15, w: FontWeight.w900)),
-                  const SizedBox(height: 10),
-                  Field('Full name', ctrl: name, hint: 'Priya Sharma'),
-                  if (needsPhone) Field('Mobile number', ctrl: phone, type: TextInputType.phone, prefix: '+91  ', maxLen: 10, hint: '98765 43210'),
-                  const SizedBox(height: 4),
-                  Text('2 · Your location', style: body(15, w: FontWeight.w900)),
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic, alignment: Alignment.topCenter,
+                  child: Column(key: ValueKey(step), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (step == 0) ...[
+                    Text('You are signed in', style: display(22)),
+                    const SizedBox(height: 6),
+                    Text(FirebaseService.email ?? 'Your mobile number is verified', style: body(13.5, color: C.soft)),
+                    const SizedBox(height: 6),
+                    Text('Next we will ask your name, mobile number and delivery address.', style: body(13, color: C.soft)),
+                    const SizedBox(height: 18),
+                    GButton('Continue', icon: Icons.arrow_forward_rounded, onTap: () => setState(() => step = 1)),
+                    Center(child: TextButton(onPressed: () => s.signOut(), child: Text('Use a different account', style: body(13, w: FontWeight.w700, color: C.soft)))),
+                  ],
+                  if (step == 1) ...[
+                    Text('Your details', style: display(22)),
+                    const SizedBox(height: 14),
+                    Field('Full name', ctrl: name, hint: 'Your name', icon: Icons.person_rounded),
+                    if (needsPhone) Field('Mobile number', ctrl: phone, type: TextInputType.phone, prefix: '+91  ', maxLen: 10, hint: '98XXX XXXXX'),
+                    const SizedBox(height: 6),
+                    GButton('Continue', icon: Icons.arrow_forward_rounded, onTap: toAddress),
+                    Center(child: TextButton(onPressed: () => setState(() => step = 0), child: Text('Back', style: body(13, w: FontWeight.w700, color: C.soft)))),
+                  ],
+                  if (step == 2) ...[
+                  Text('Delivery location', style: display(22)),
                   const SizedBox(height: 4),
                   Text('Allow location so we can fill in your address and show your delivery fee. Riders also use it to find your door.',
                       style: body(12.5, color: C.soft)),
@@ -136,8 +162,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const SizedBox(height: 6),
                   GButton('Start shopping', icon: Icons.arrow_forward_rounded, onTap: finish),
                   const SizedBox(height: 4),
-                  Center(child: TextButton(onPressed: finish, child: Text('Skip location for now', style: body(12.5, w: FontWeight.w700, color: C.soft)))),
-                ]),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    TextButton(onPressed: () => setState(() => step = 1), child: Text('Back', style: body(13, w: FontWeight.w700, color: C.soft))),
+                    TextButton(onPressed: finish, child: Text('Skip location for now', style: body(12.5, w: FontWeight.w700, color: C.soft))),
+                  ]),
+                  ],
+                  ]),
+                ),
               ).rise(2),
             ),
           ),

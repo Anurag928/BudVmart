@@ -31,6 +31,12 @@ class NotificationService {
     } catch (_) {}
   }
 
+  /// Clears this app's notifications, so the next person to sign in does not see the previous one's.
+  static Future<void> cancelAll() async {
+    if (!_ready) return;
+    try { await _plugin.cancelAll(); } catch (_) {}
+  }
+
   static Future<void> show(String id, String title, String body) async {
     if (!_ready) return;
     try {

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config.dart';
 import 'firebase_service.dart';
 
@@ -9,7 +10,9 @@ import 'firebase_service.dart';
 /// Each device subscribes to Firebase Cloud Messaging "topics" for the audiences it belongs to, and a small
 /// free relay (push-worker/worker.js on Cloudflare) sends messages to a topic after checking the sender is signed in.
 class PushService {
-  static Set<String> _current = {};
+  static Set<String>? _current; // topics this phone is subscribed to (saved, so it survives restarts)
+  static Future<void> _queue = Future.value();
+  static const _key = 'budvmart_topics';
 
   /// Maps a notice audience to an FCM topic name.
   static String topicFor(String audience) {
@@ -21,16 +24,36 @@ class PushService {
   static bool get ready => FirebaseService.enabled && Config.pushReady;
 
   /// Subscribes to the topics for the signed-in person and drops the ones they no longer belong to.
-  static Future<void> setAudiences(Set<String> audiences) async {
-    if (!ready) return;
+  static Future<void> setAudiences(Set<String> audiences) {
     final want = audiences.map(topicFor).toSet();
-    if (want.length == _current.length && want.containsAll(_current)) return;
+    return _queue = _queue.then((_) => _apply(want));
+  }
+
+  static Future<void> _apply(Set<String> want) async {
+    if (!ready) return;
     try {
       final fm = FirebaseMessaging.instance;
-      if (_current.isEmpty && want.isNotEmpty) await fm.requestPermission();
-      for (final t in want.difference(_current)) { await fm.subscribeToTopic(t); }
-      for (final t in _current.difference(want)) { await fm.unsubscribeFromTopic(t); }
-      _current = want;
+      final sp = await SharedPreferences.getInstance();
+      var have = _current ?? sp.getStringList(_key)?.toSet();
+      if (have == null) {
+        // Older versions never recorded their topics: a fresh token clears all of the leftovers once.
+        await fm.deleteToken();
+        have = <String>{};
+        await sp.setStringList(_key, []);
+      }
+      _current = have;
+      if (want.length == have.length && want.containsAll(have)) return;
+      if (have.isEmpty && want.isNotEmpty) await fm.requestPermission();
+      for (final t in have.difference(want)) {
+        await fm.unsubscribeFromTopic(t);
+        have.remove(t);
+        await sp.setStringList(_key, have.toList());
+      }
+      for (final t in want.difference(have)) {
+        await fm.subscribeToTopic(t);
+        have.add(t);
+        await sp.setStringList(_key, have.toList());
+      }
     } catch (_) {}
   }
 

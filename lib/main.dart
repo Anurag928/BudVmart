@@ -40,6 +40,8 @@ class Root extends StatelessWidget {
       page = const Splash();
     } else if (s.session == null) {
       page = const SignInScreen();
+    } else if (s.crewLoading) {
+      page = const Splash();
     } else {
       page = switch (s.session!.role) {
         'owner' => const OwnerShell(),
@@ -51,7 +53,7 @@ class Root extends StatelessWidget {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 450),
       switchInCurve: Curves.easeOutCubic,
-      child: KeyedSubtree(key: ValueKey('${s.ready}-${s.session?.role}-${s.session?.id}-${s.needsOnboarding}-${s.approval}'), child: page),
+      child: KeyedSubtree(key: ValueKey('${s.ready}-${s.session?.role}-${s.session?.id}-${s.needsOnboarding}-${s.approval}-${s.crewLoading}'), child: page),
     );
   }
 }

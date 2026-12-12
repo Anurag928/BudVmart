@@ -51,6 +51,14 @@ class FirebaseService {
 
   static String? get uid => enabled ? FirebaseAuth.instance.currentUser?.uid : null;
   static bool get signedIn => enabled && FirebaseAuth.instance.currentUser != null;
+  static String? get email => enabled ? FirebaseAuth.instance.currentUser?.email : null;
+
+  /// The login Firebase keeps on the phone. It can take a moment to be restored at start-up, so wait for it.
+  static Future<User?> restoredUser() async =>
+      FirebaseAuth.instance.currentUser ??
+      await FirebaseAuth.instance.authStateChanges().first.timeout(const Duration(seconds: 8), onTimeout: () => null);
+
+  static Future<void>? _googleOut;
 
   // ---------- Auth ----------
   static Future<void> emailLogin(String email, String password) async {
@@ -121,6 +129,7 @@ class FirebaseService {
 
   /// Google sign-in. Returns null when the user closes the account picker.
   static Future<({String uid, String name, String email})?> googleSignIn() async {
+    await _googleOut; // a sign-out still finishing in the background
     final g = await GoogleSignIn().signIn();
     if (g == null) return null;
     final a = await g.authentication;
@@ -131,7 +140,8 @@ class FirebaseService {
 
   static Future<void> signOut() async {
     if (!enabled) return;
-    try { await GoogleSignIn().signOut(); } catch (_) {}
-    await FirebaseAuth.instance.signOut();
+    await FirebaseAuth.instance.signOut(); // local and instant
+    _googleOut = GoogleSignIn().signOut().then((_) {}, onError: (_) {}); // needs the network, so do not wait
+
   }
 }

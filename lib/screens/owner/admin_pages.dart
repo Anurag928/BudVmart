@@ -291,17 +291,37 @@ class DeliverySettingsScreen extends StatelessWidget {
         for (final p in s.partners.where((x) => x.status == 'approved'))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Panel(child: Row(children: [
-              ClipOval(child: SizedBox(width: 44, height: 44, child: AppImage('assets/img/delivery.jpg'))), const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p.name, style: body(14.5, w: FontWeight.w800)), Text('${p.phone} · PIN ${p.pin}\n${p.vehicle}', style: body(12, color: C.soft)),
-              ])),
-              Switch(value: p.active, onChanged: (v) { p.active = v; s.savePartner(p); }),
+            child: Panel(child: Column(children: [
+              Row(children: [
+                ClipOval(child: SizedBox(width: 44, height: 44, child: AppImage('assets/img/delivery.jpg'))), const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(p.name, style: body(14.5, w: FontWeight.w800)),
+                  Text('+91 ${p.phone}${p.pin.isEmpty ? '' : ' · PIN ${p.pin}'}${p.vehicle.isEmpty ? '' : '\n${p.vehicle}'}', style: body(12, color: C.soft)),
+                ])),
+                Switch(value: p.active, onChanged: (v) { p.active = v; s.savePartner(p); }),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                _count('Accepted', s.orders.where((o) => o.partnerId == p.id).length, C.leaf700),
+                _count('Delivered', s.orders.where((o) => o.partnerId == p.id && o.status == OS.delivered).length, C.sky),
+                _count('Rejected', s.orders.where((o) => o.declinedBy.contains(p.id)).length, C.petal),
+              ]),
             ])),
           ),
       ]),
     );
   }
+
+  Widget _count(String label, int n, Color color) => Expanded(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(color: color.withOpacity(.09), borderRadius: BorderRadius.circular(12)),
+          child: Column(children: [
+            Text('$n', style: display(18, color: color)),
+            Text(label, style: body(11, w: FontWeight.w700, color: C.soft)),
+          ]),
+        ),
+      );
 
   Widget _slider(String t, String v, double val, double min, double max, ValueChanged<double> f) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
