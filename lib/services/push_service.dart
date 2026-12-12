@@ -43,7 +43,6 @@ class PushService {
       }
       _current = have;
       if (want.length == have.length && want.containsAll(have)) return;
-      if (have.isEmpty && want.isNotEmpty) await fm.requestPermission();
       for (final t in have.difference(want)) {
         await fm.unsubscribeFromTopic(t);
         have.remove(t);

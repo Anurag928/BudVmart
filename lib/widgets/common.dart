@@ -1,20 +1,30 @@
 import 'dart:io';
 import 'dart:math';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 
 // ---------------------------------------------------------------- navigation
 Route<T> fadeSlide<T>(Widget page) => PageRouteBuilder<T>(
-      transitionDuration: const Duration(milliseconds: 380),
-      reverseTransitionDuration: const Duration(milliseconds: 280),
+      transitionDuration: const Duration(milliseconds: 420),
+      reverseTransitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (_, __, ___) => page,
-      transitionsBuilder: (_, a, __, child) {
-        final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
-        return FadeTransition(
-          opacity: c,
-          child: SlideTransition(position: Tween(begin: const Offset(0.06, 0), end: Offset.zero).animate(c), child: child),
+      transitionsBuilder: (_, a, b, child) {
+        final c = CurvedAnimation(parent: a, curve: Curves.easeOutQuart, reverseCurve: Curves.easeInCubic);
+        final out = CurvedAnimation(parent: b, curve: Curves.easeOutCubic);
+        // new page glides in from the right; the page underneath drifts back slightly
+        return SlideTransition(
+          position: Tween(begin: Offset.zero, end: const Offset(-0.06, 0)).animate(out),
+          child: FadeTransition(
+            opacity: Tween(begin: 0.0, end: 1.0).animate(CurvedAnimation(parent: a, curve: const Interval(0, .6, curve: Curves.easeOut))),
+            child: SlideTransition(
+              position: Tween(begin: const Offset(0.12, 0), end: Offset.zero).animate(c),
+              child: ScaleTransition(scale: Tween(begin: .985, end: 1.0).animate(c), child: child),
+            ),
+          ),
         );
       },
     );
@@ -88,8 +98,8 @@ class _PressState extends State<Press> {
         onTapDown: (_) => setState(() => down = true),
         onTapCancel: () => setState(() => down = false),
         onTapUp: (_) => setState(() => down = false),
-        onTap: widget.onTap,
-        child: AnimatedScale(scale: down ? widget.scale : 1, duration: const Duration(milliseconds: 110), child: widget.child),
+        onTap: widget.onTap == null ? null : () { HapticFeedback.selectionClick(); widget.onTap!(); },
+        child: AnimatedScale(scale: down ? widget.scale : 1, duration: const Duration(milliseconds: 120), curve: Curves.easeOutBack, child: widget.child),
       );
 }
 
@@ -259,22 +269,47 @@ class AppImage extends StatelessWidget {
   final String src; final BoxFit fit; final Widget? fallback;
   const AppImage(this.src, {super.key, this.fit = BoxFit.cover, this.fallback});
 
+  /// Asks Cloudinary for a photo no bigger than [w] pixels, in the best format for the phone.
+  static String sized(String url, int w) {
+    if (!url.contains('res.cloudinary.com') || !url.contains('/upload/') || url.contains('/upload/w_')) return url;
+    return url.replaceFirst('/upload/', '/upload/w_$w,c_limit,q_auto,f_auto/');
+  }
+
   @override
   Widget build(BuildContext context) {
     final fb = fallback ?? const ColoredBox(color: C.leaf100);
     if (src.isEmpty) return fb;
-    Widget fade(BuildContext _, Widget child, int? frame, bool sync) => sync
-        ? child
-        : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 350), curve: Curves.easeOut, child: child);
-    Widget err(BuildContext _, Object __, StackTrace? ___) => fb;
-    if (src.startsWith('http')) {
-      return Image.network(src, fit: fit, width: double.infinity, height: double.infinity, frameBuilder: fade, errorBuilder: err, gaplessPlayback: true);
-    }
-    if (src.startsWith('assets/')) {
-      return Image.asset(src, fit: fit, width: double.infinity, height: double.infinity, frameBuilder: fade, errorBuilder: err, gaplessPlayback: true);
-    }
-    return Image.file(File(src), fit: fit, width: double.infinity, height: double.infinity, frameBuilder: fade, errorBuilder: err, gaplessPlayback: true);
+    return LayoutBuilder(builder: (context, box) {
+      // Decode the photo at the size it is shown, not its full size: far less work while scrolling.
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.sizeOf(context).width;
+      final px = (w * dpr).clamp(64, 1400).round();
+      Widget err(BuildContext _, Object __, StackTrace? ___) => fb;
+      Widget fade(BuildContext _, Widget child, int? frame, bool sync) => sync
+          ? child
+          : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 300), curve: Curves.easeOut, child: child);
+      if (src.startsWith('http')) {
+        return CachedNetworkImage(
+          imageUrl: sized(src, (px / 100).ceil() * 100), fit: fit, width: double.infinity, height: double.infinity,
+          memCacheWidth: px, fadeInDuration: const Duration(milliseconds: 280), fadeOutDuration: Duration.zero,
+          placeholder: (_, __) => const ShimmerBox(), errorWidget: (_, __, ___) => fb,
+        );
+      }
+      final provider = ResizeImage.resizeIfNeeded(px, null,
+          src.startsWith('assets/') ? AssetImage(src) as ImageProvider : FileImage(File(src)));
+      return Image(image: provider, fit: fit, width: double.infinity, height: double.infinity,
+          frameBuilder: fade, errorBuilder: err, gaplessPlayback: true, filterQuality: FilterQuality.medium);
+    });
   }
+}
+
+/// Soft moving shine shown while a photo is still downloading.
+class ShimmerBox extends StatelessWidget {
+  const ShimmerBox({super.key});
+  @override
+  Widget build(BuildContext context) => const ColoredBox(color: C.leaf50, child: SizedBox.expand())
+      .animate(onPlay: (c) => c.repeat())
+      .shimmer(duration: 1200.ms, color: Colors.white.withOpacity(.7));
 }
 
 /// Photo with a soft dark gradient at the bottom so white text stays readable on top of it.
@@ -354,7 +389,11 @@ class AnimatedNumber extends StatelessWidget {
 
 /// Reveals a child with a staggered fade + rise.
 extension Rise on Widget {
-  Widget rise([int i = 0]) => animate(delay: (50 * i).ms).fadeIn(duration: 450.ms).slideY(begin: .12, end: 0, duration: 450.ms, curve: Curves.easeOutCubic);
+  /// Only the first few items animate, and each one only the first time it is built, so lists stay fast while scrolling.
+  Widget rise([int i = 0]) {
+    if (i > 7) return this;
+    return animate(delay: (45 * i).ms).fadeIn(duration: 380.ms, curve: Curves.easeOut).slideY(begin: .08, end: 0, duration: 420.ms, curve: Curves.easeOutQuart);
+  }
 }
 
 // ---------------------------------------------------------------- confetti

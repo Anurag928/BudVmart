@@ -98,7 +98,7 @@ class _ProductCardState extends State<ProductCard> {
           ),
         ]),
       ]),
-    ).rise(widget.index % 8);
+    ).rise(widget.index);
   }
 }
 

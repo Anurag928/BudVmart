@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'core/theme.dart';
 import 'data/app_state.dart';
+import 'screens/auth/notification_permission.dart';
 import 'screens/auth/onboarding.dart';
 import 'screens/auth/pending_approval.dart';
 import 'screens/auth/sign_in.dart';
@@ -26,8 +27,18 @@ class BudvMartApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'BudvMart', debugShowCheckedModeBanner: false, theme: buildTheme(), home: const Root(),
+        scrollBehavior: const _SmoothScroll(),
         // The whole app needs internet: this blocks every screen until a real connection exists.
         builder: (context, child) => ConnectivityGate(child: child ?? const SizedBox.shrink()));
+}
+
+/// iPhone-style bouncy scrolling everywhere, with no Android glow.
+class _SmoothScroll extends MaterialScrollBehavior {
+  const _SmoothScroll();
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
 }
 
 class Root extends StatelessWidget {
@@ -42,6 +53,8 @@ class Root extends StatelessWidget {
       page = const SignInScreen();
     } else if (s.crewLoading) {
       page = const Splash();
+    } else if (s.needsNotificationPrompt) {
+      page = const NotificationPermissionScreen();
     } else {
       page = switch (s.session!.role) {
         'owner' => const OwnerShell(),
@@ -51,9 +64,15 @@ class Root extends StatelessWidget {
       };
     }
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 450),
-      switchInCurve: Curves.easeOutCubic,
-      child: KeyedSubtree(key: ValueKey('${s.ready}-${s.session?.role}-${s.session?.id}-${s.needsOnboarding}-${s.approval}-${s.crewLoading}'), child: page),
+      duration: const Duration(milliseconds: 520),
+      switchInCurve: Curves.easeOutQuart,
+      switchOutCurve: Curves.easeInCubic,
+      // one screen fades out while the next fades in and settles from slightly larger
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: ScaleTransition(scale: Tween(begin: 1.04, end: 1.0).animate(a), child: child),
+      ),
+      child: KeyedSubtree(key: ValueKey('${s.ready}-${s.session?.role}-${s.session?.id}-${s.needsOnboarding}-${s.approval}-${s.crewLoading}-${s.needsNotificationPrompt}'), child: page),
     );
   }
 }

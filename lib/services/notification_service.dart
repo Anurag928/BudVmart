@@ -23,12 +23,16 @@ class NotificationService {
   }
 
   /// Android 13+ asks the user to allow notifications.
-  static Future<void> requestPermission() async {
+  /// Shows Android's "Allow notifications" prompt (Android 13+). Returns false if the person said no.
+  static Future<bool> requestPermission() async {
     try {
-      await _plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
-    } catch (_) {}
+      return await _plugin
+              .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+              ?.requestNotificationsPermission() ??
+          true;
+    } catch (_) {
+      return true;
+    }
   }
 
   /// Clears this app's notifications, so the next person to sign in does not see the previous one's.

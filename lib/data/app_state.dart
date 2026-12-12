@@ -43,6 +43,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Set<String> notifiedIds = {};
   Set<String> onboarded = {};
   int installedAt = 0, signedInAt = 0;
+  bool notificationsAsked = false;
 
   final List<StreamSubscription> _privateSubs = [];
   final Map<String, void Function()> _seeders = {};
@@ -139,6 +140,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     onboarded = ((m['onboarded'] ?? []) as List).cast<String>().toSet();
     installedAt = (m['installedAt'] as num?)?.toInt() ?? 0;
     customerName = m['customerName'] ?? 'Guest';
+    notificationsAsked = m['notificationsAsked'] == true;
   }
 
   void _save() {
@@ -149,7 +151,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       'partners': partners.map((e) => e.toMap()).toList(), 'banners': banners.map((e) => e.toMap()).toList(),
       'notices': notices.take(300).map((e) => e.toMap()).toList(), 'cart': cart.map((e) => e.toMap()).toList(),
       'settings': settings.toMap(), 'address': address.toMap(), 'wishlist': wishlist, 'customerName': customerName,
-      'session': session?.toMap(), 'readIds': readIds.toList(), 'onboarded': onboarded.toList(), 'installedAt': installedAt, 'signedInAt': signedInAt,
+      'session': session?.toMap(), 'readIds': readIds.toList(), 'onboarded': onboarded.toList(), 'installedAt': installedAt, 'signedInAt': signedInAt, 'notificationsAsked': notificationsAsked,
       'notifiedIds': ni.length > 400 ? ni.sublist(ni.length - 400) : ni,
     }));
   }
@@ -280,7 +282,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void _signedIn(Session s) {
     session = s;
     signedInAt = DateTime.now().millisecondsSinceEpoch;
-    NotificationService.requestPermission();
     _startPrivateSync();
     _runSeeders();
     _changed();
@@ -447,6 +448,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _changed(); // also drops every push topic
     NotificationService.cancelAll();
     await FirebaseService.signOut();
+  }
+
+  /// The notification explanation screen is shown once per phone, right after the first sign-in.
+  bool get needsNotificationPrompt => session != null && !notificationsAsked && !needsOnboarding;
+
+  void markNotificationsAsked() {
+    notificationsAsked = true;
+    _changed();
   }
 
   /// A customer who has just signed up for the first time still has to give name + location.

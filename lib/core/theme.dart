@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 class C {
@@ -33,10 +32,10 @@ class C {
 }
 
 TextStyle display(double size, {FontWeight w = FontWeight.w600, Color color = C.ink}) =>
-    GoogleFonts.sora(fontSize: size, fontWeight: w == FontWeight.w600 ? FontWeight.w700 : w, color: color, height: 1.15, letterSpacing: -size * 0.025);
+    TextStyle(fontFamily: 'Sora', fontSize: size, fontWeight: w == FontWeight.w600 ? FontWeight.w700 : w, color: color, height: 1.15, letterSpacing: -size * 0.025);
 
 TextStyle body(double size, {FontWeight w = FontWeight.w500, Color color = C.ink}) =>
-    GoogleFonts.manrope(fontSize: size, fontWeight: w, color: color, height: 1.4);
+    TextStyle(fontFamily: 'Manrope', fontSize: size, fontWeight: w, color: color, height: 1.4);
 
 final _inr = NumberFormat.decimalPattern('en_IN');
 String inr(num n) => '₹${_inr.format(n.round())}';
@@ -49,6 +48,7 @@ List<BoxShadow> softShadow([double a = .18]) => [
 ThemeData buildTheme() {
   final base = ThemeData(
     useMaterial3: true,
+    fontFamily: 'Manrope',
     colorScheme: ColorScheme.fromSeed(seedColor: C.leaf600, primary: C.leaf600, surface: C.cream),
     scaffoldBackgroundColor: C.cream,
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
@@ -57,7 +57,7 @@ ThemeData buildTheme() {
     }),
   );
   return base.copyWith(
-    textTheme: GoogleFonts.manropeTextTheme(base.textTheme).apply(bodyColor: C.ink, displayColor: C.ink),
+    textTheme: base.textTheme.apply(fontFamily: 'Manrope', bodyColor: C.ink, displayColor: C.ink),
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent, elevation: 0, scrolledUnderElevation: 0, centerTitle: false,
       titleTextStyle: display(22), foregroundColor: C.ink,
