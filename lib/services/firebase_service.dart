@@ -127,23 +127,18 @@ class FirebaseService {
     } catch (e) { throw _authError(e, notFound); }
   }
 
-  /// Google sign-in on Google's own web "Choose an account" page, opened in a browser tab over the app.
-  /// If that page cannot be used on a phone, the built-in account popup is used instead.
-  /// Returns null when the user closes it without choosing.
+  /// Google sign-in with the account list shown inside the app. Returns null when the user closes it.
   static Future<({String uid, String name, String email})?> googleSignIn() async {
-    ({String uid, String name, String email}) who(User u) => (uid: u.uid, name: u.displayName ?? '', email: u.email ?? '');
-    try {
-      final web = GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
-      return who((await FirebaseAuth.instance.signInWithProvider(web)).user!);
-    } on FirebaseAuthException catch (e) {
-      if (e.code.contains('cancel')) return null;
-    } catch (_) {}
     await _googleOut; // a sign-out still finishing in the background
-    final g = await GoogleSignIn().signIn();
+    final google = GoogleSignIn();
+    // Forget the last choice first, so the list is always shown instead of picking an account silently.
+    try { await google.signOut(); } catch (_) {}
+    final g = await google.signIn();
     if (g == null) return null;
     final a = await g.authentication;
     final cred = GoogleAuthProvider.credential(accessToken: a.accessToken, idToken: a.idToken);
-    return who((await FirebaseAuth.instance.signInWithCredential(cred)).user!);
+    final u = (await FirebaseAuth.instance.signInWithCredential(cred)).user!;
+    return (uid: u.uid, name: u.displayName ?? '', email: u.email ?? '');
   }
 
   static Future<void> signOut() async {
