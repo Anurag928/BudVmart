@@ -14,7 +14,7 @@ Future<void> pickLanguage(BuildContext context) => showModalBottomSheet(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: C.leaf900.withOpacity(.15), borderRadius: BorderRadius.circular(9)))),
           const SizedBox(height: 14),
-          Text('Language · भाषा · ಭಾಷೆ', style: display(22)),
+          Text('Language · भाषा · ಭಾಷೆ · భాష', style: display(22)),
           const SizedBox(height: 12),
           for (final e in Lang.names.entries)
             Padding(

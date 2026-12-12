@@ -2,7 +2,7 @@
 /// translation simply stays in English.
 class Lang {
   static String code = 'en';
-  static const names = {'en': 'English', 'hi': 'हिन्दी', 'kn': 'ಕನ್ನಡ'};
+  static const names = {'en': 'English', 'hi': 'हिन्दी', 'kn': 'ಕನ್ನಡ', 'te': 'తెలుగు'};
 
   static const _hi = <String, String>{
     'Home': 'होम', 'Categories': 'श्रेणियाँ', 'Orders': 'ऑर्डर', 'Cart': 'कार्ट', 'Profile': 'प्रोफ़ाइल',
@@ -62,7 +62,36 @@ class Lang {
     'Fresh from the\nmarket to your door': 'ಮಾರುಕಟ್ಟೆಯಿಂದ ತಾಜಾ\nನಿಮ್ಮ ಮನೆಬಾಗಿಲಿಗೆ', 'Secure sign-in · ': 'ಸುರಕ್ಷಿತ ಸೈನ್-ಇನ್ · ',
   };
 
-  static String of(String en) => switch (code) { 'hi' => _hi[en] ?? en, 'kn' => _kn[en] ?? en, _ => en };
+  static const _te = <String, String>{
+    'Home': 'హోమ్', 'Categories': 'విభాగాలు', 'Orders': 'ఆర్డర్లు', 'Cart': 'కార్ట్', 'Profile': 'ప్రొఫైల్',
+    'Shop by category': 'విభాగం వారీగా కొనండి', 'Bestsellers today': 'ఈరోజు ఎక్కువగా అమ్ముడైనవి', 'Your usuals': 'మీరు ఎప్పుడూ కొనేవి',
+    'Buy again': 'మళ్ళీ కొనండి', 'Fresh picks & pantry': 'తాజా ఎంపికలు & కిరాణా', 'Updated live': 'లైవ్ అప్‌డేట్',
+    'Everything fresh': 'అన్నీ తాజాగా', 'Search tomatoes, mangoes, roses…': 'టమాటా, మామిడి, గులాబీ వెతకండి…',
+    'Everything picked fresh, sorted for you': 'అన్నీ తాజాగా, మీ కోసం అమర్చినవి',
+    'Add': 'జోడించండి', 'Sold out': 'అమ్ముడైపోయింది', 'Out of stock': 'స్టాక్ లేదు', 'View cart': 'కార్ట్ చూడండి',
+    'item': 'వస్తువు', 'items': 'వస్తువులు', 'My cart': 'నా కార్ట్', 'Continue shopping': 'షాపింగ్ కొనసాగించండి',
+    'Start shopping': 'షాపింగ్ ప్రారంభించండి', 'Shop now': 'ఇప్పుడే కొనండి', 'Checkout': 'చెక్‌అవుట్',
+    'Deliver to': 'డెలివరీ చిరునామా', 'Delivery slot': 'డెలివరీ సమయం', 'Payment': 'చెల్లింపు',
+    'Pay online': 'ఆన్‌లైన్ చెల్లింపు', 'Cash on delivery': 'డెలివరీ సమయంలో నగదు', 'Pay when your order arrives': 'ఆర్డర్ వచ్చినప్పుడు చెల్లించండి',
+    'Order summary': 'ఆర్డర్ సారాంశం', 'Subtotal': 'ఉప మొత్తం', 'You save': 'మీ ఆదా', 'Delivery': 'డెలివరీ', 'FREE': 'ఉచితం',
+    'To pay': 'చెల్లించాల్సింది', 'Place order': 'ఆర్డర్ చేయండి', 'Pay': 'చెల్లించండి', 'Total': 'మొత్తం',
+    'My orders': 'నా ఆర్డర్లు', 'Order again': 'మళ్ళీ ఆర్డర్ చేయండి', 'Cancel order': 'ఆర్డర్ రద్దు చేయండి', 'Items': 'వస్తువులు',
+    'Delivery address': 'డెలివరీ చిరునామా', 'Live tracking': 'లైవ్ ట్రాకింగ్', 'Track order': 'ఆర్డర్ ట్రాక్ చేయండి',
+    'Order placed!': 'ఆర్డర్ అయింది!', 'Your fresh picks are being prepared.': 'మీ తాజా వస్తువులు సిద్ధమవుతున్నాయి.',
+    'How was your order?': 'మీ ఆర్డర్ ఎలా ఉంది?', 'Submit rating': 'రేటింగ్ పంపండి', 'Thanks for rating!': 'రేటింగ్ ఇచ్చినందుకు ధన్యవాదాలు!',
+    'Tap to rate this order': 'రేటింగ్ ఇవ్వడానికి నొక్కండి',
+    'Recent searches': 'ఇటీవలి శోధనలు', 'Popular right now': 'ఇప్పుడు ప్రాచుర్యంలో', 'Clear': 'తొలగించండి',
+    'You may also like': 'మీకు ఇవి కూడా నచ్చవచ్చు', 'CHOOSE QUANTITY': 'పరిమాణం ఎంచుకోండి', 'Add to cart': 'కార్ట్‌కు జోడించండి',
+    'Subscribe & get it every morning': 'సబ్‌స్క్రైబ్ చేసి ప్రతి ఉదయం పొందండి', 'Daily or alternate days · skip anytime': 'ప్రతిరోజు లేదా రోజు విడిచి రోజు · ఎప్పుడైనా ఆపండి',
+    'Subscribe': 'సబ్‌స్క్రైబ్', 'How often?': 'ఎంత తరచుగా?', 'Every day': 'ప్రతిరోజు', 'Every other day': 'రోజు విడిచి రోజు',
+    'Quantity each delivery': 'ప్రతి డెలివరీ పరిమాణం', 'Start subscription': 'సబ్‌స్క్రిప్షన్ ప్రారంభించండి', 'My subscriptions': 'నా సబ్‌స్క్రిప్షన్లు',
+    'Notifications': 'నోటిఫికేషన్లు', 'Wishlist': 'ఇష్టమైనవి', 'Privacy policy': 'గోప్యతా విధానం', 'Image credits': 'చిత్రాల మూలాలు',
+    'Sign out': 'సైన్ అవుట్', 'Language': 'భాష', 'Save address': 'చిరునామా సేవ్ చేయండి',
+    'Welcome 👋': 'స్వాగతం 👋', 'Continue with Google': 'Google తో కొనసాగండి', 'Not a customer?': 'కస్టమర్ కాదా?',
+    'Fresh from the\nmarket to your door': 'మార్కెట్ నుండి తాజాగా\nమీ ఇంటి వద్దకు', 'Secure sign-in · ': 'సురక్షిత సైన్-ఇన్ · ',
+  };
+
+  static String of(String en) => switch (code) { 'hi' => _hi[en] ?? en, 'kn' => _kn[en] ?? en, 'te' => _te[en] ?? en, _ => en };
 }
 
 /// Translate a piece of customer-facing English text into the chosen language.
