@@ -16,35 +16,69 @@ class ConnectivityGate extends StatefulWidget {
   State<ConnectivityGate> createState() => _ConnectivityGateState();
 }
 
-class _ConnectivityGateState extends State<ConnectivityGate> {
+class _ConnectivityGateState extends State<ConnectivityGate> with WidgetsBindingObserver {
   bool? online;
   bool checking = false;
+  int _fails = 0; // consecutive failed checks while we believed we were online
   StreamSubscription? sub;
   Timer? timer;
 
   @override
   void initState() {
     super.initState();
-    check();
-    sub = Connectivity().onConnectivityChanged.listen((_) => check());
-    timer = Timer.periodic(const Duration(seconds: 12), (_) => check(silent: true));
+    WidgetsBinding.instance.addObserver(this);
+    check(startup: true);
+    sub = Connectivity().onConnectivityChanged.listen((_) => check(silent: true));
+    timer = Timer.periodic(const Duration(seconds: 15), (_) => check(silent: true));
   }
 
   @override
-  void dispose() { sub?.cancel(); timer?.cancel(); super.dispose(); }
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back from the background: the radio may still be waking up, so check quietly.
+    if (state == AppLifecycleState.resumed) check(silent: true);
+  }
 
-  Future<void> check({bool silent = false}) async {
-    if (checking) return;
-    if (!silent && mounted) setState(() => checking = true);
-    bool ok;
-    if (kIsWeb) { if (mounted) setState(() { online = true; checking = false; }); return; }
-    try {
-      final r = await InternetAddress.lookup('google.com').timeout(const Duration(seconds: 5));
-      ok = r.isNotEmpty && r.first.rawAddress.isNotEmpty;
-    } catch (_) {
-      ok = false;
+  @override
+  void dispose() { WidgetsBinding.instance.removeObserver(this); sub?.cancel(); timer?.cancel(); super.dispose(); }
+
+  /// One reachability probe: any of a few well-known hosts answering is enough.
+  static Future<bool> _probe() async {
+    for (final host in const ['google.com', 'firestore.googleapis.com', 'one.one.one.one']) {
+      try {
+        final r = await InternetAddress.lookup(host).timeout(const Duration(seconds: 4));
+        if (r.isNotEmpty && r.first.rawAddress.isNotEmpty) return true;
+      } catch (_) {}
     }
-    if (mounted) setState(() { online = ok; checking = false; });
+    return false;
+  }
+
+  Future<void> check({bool silent = false, bool startup = false}) async {
+    if (kIsWeb) { if (mounted) setState(() { online = true; checking = false; }); return; }
+    if (checking) return;
+    checking = true;
+    if (!silent && mounted) setState(() {});
+    // When the app has just opened, the phone often needs a few seconds before the network answers.
+    // Keep showing the splash and retry instead of jumping straight to "No internet".
+    final tries = startup ? 5 : (silent ? 2 : 3);
+    var ok = false;
+    for (var i = 0; i < tries && !ok; i++) {
+      if (i > 0) await Future.delayed(Duration(milliseconds: 1200 * i));
+      ok = await _probe();
+    }
+    checking = false;
+    if (!mounted) return;
+    setState(() {
+      if (ok) {
+        _fails = 0;
+        online = true;
+      } else if (online == true) {
+        // Already running: only drop to the offline page after two bad checks in a row.
+        _fails++;
+        if (_fails >= 2) online = false;
+      } else {
+        online = false;
+      }
+    });
   }
 
   @override
