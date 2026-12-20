@@ -322,7 +322,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _signedIn(Session('customer', u.uid, customerName, null));
       return null;
     } catch (e) {
-      return 'Google sign-in failed: $e';
+      final m = e.toString().toLowerCase();
+      if (m.contains('network')) return 'No internet connection. Check your network and try again';
+      if (m.contains('apiexception: 10') || m.contains('developer_error')) return 'Google sign-in is not set up for this app build. Please install the latest version';
+      if (m.contains('audience')) return 'Google sign-in is not set up for this app build. Please install the latest version';
+      if (m.contains('cancel')) return 'Sign-in cancelled';
+      return 'Google sign-in failed. Please try again';
     }
   }
 
