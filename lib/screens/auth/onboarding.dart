@@ -144,7 +144,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
                             : Icon(located ? Icons.check_circle_rounded : Icons.my_location_rounded, color: C.leaf600),
                         const SizedBox(width: 12),
-                        Expanded(child: Text(located ? 'Location saved · tap to refresh' : 'Allow & detect my location', style: body(14, w: FontWeight.w800))),
+                        Expanded(child: Text(located ? 'Location saved · tap to refresh' : 'Use my current location', style: body(14, w: FontWeight.w800))),
                       ]),
                     ),
                   ),

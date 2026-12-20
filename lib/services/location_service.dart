@@ -8,12 +8,14 @@ class LocationService {
   static Future<String?> ensure() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        return 'Turn on your phone\'s location (GPS) to continue.';
+        await Geolocator.openLocationSettings();
+        return 'Turn on your phone\'s location (GPS), then tap the button again.';
       }
       var p = await Geolocator.checkPermission();
       if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
       if (p == LocationPermission.denied) return 'Location permission was denied.';
       if (p == LocationPermission.deniedForever) {
+        await Geolocator.openAppSettings();
         return 'Location is blocked. Allow it in Settings → Apps → BudvMart → Permissions.';
       }
       return null;
