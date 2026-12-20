@@ -135,13 +135,12 @@ class _SignInScreenState extends State<SignInScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Container(
-                  width: 44, height: 44,
+                  width: 48, height: 48,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.leaf300, C.leaf600]),
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [BoxShadow(color: C.leaf400.withOpacity(.6), blurRadius: 24, spreadRadius: -4)],
                   ),
-                  child: const Icon(Icons.eco_rounded, color: Colors.white, size: 24),
+                  child: Image.asset('assets/logo/logo.png', filterQuality: FilterQuality.high),
                 ).animate().scale(begin: const Offset(.3, .3), duration: 700.ms, curve: Curves.elasticOut),
                 const SizedBox(width: 10),
                 Text('BudvMart', style: display(22, color: Colors.white)).animate().fadeIn(delay: 150.ms).slideX(begin: -.15),

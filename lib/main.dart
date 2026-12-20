@@ -87,16 +87,13 @@ class Splash extends StatelessWidget {
           Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(
-                width: 74, height: 74,
+                width: 150, height: 150,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.leaf300, C.leaf600]),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [BoxShadow(color: C.leaf400.withOpacity(.6), blurRadius: 40, spreadRadius: -4)],
+                  borderRadius: BorderRadius.circular(40),
+                  boxShadow: [BoxShadow(color: C.leaf400.withOpacity(.5), blurRadius: 50, spreadRadius: -6)],
                 ),
-                child: const Icon(Icons.eco_rounded, color: Colors.white, size: 38),
+                child: Image.asset('assets/logo/logo.png', filterQuality: FilterQuality.high),
               ).animate().scale(begin: const Offset(.3, .3), duration: 700.ms, curve: Curves.elasticOut).fadeIn(duration: 300.ms),
-              const SizedBox(height: 18),
-              Text('BudvMart', style: display(46, color: Colors.white)).animate().fadeIn(delay: 250.ms).slideY(begin: .3),
               const SizedBox(height: 6),
               Text('Fresh market · direct to door', style: body(13.5, color: Colors.white70)).animate().fadeIn(delay: 550.ms),
               const SizedBox(height: 28),

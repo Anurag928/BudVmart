@@ -259,8 +259,9 @@ class FeaturedCard extends StatelessWidget {
   const FeaturedCard(this.p, {super.key});
   @override
   Widget build(BuildContext context) {
-    final s = context.read<AppState>();
+    final s = context.watch<AppState>();
     final t = p.tiers.first;
+    final inCart = s.countFor(p.id, t.label);
     return Panel(
       padding: const EdgeInsets.all(10),
       onTap: () => go(context, ProductDetailScreen(p.id)),
@@ -269,14 +270,21 @@ class FeaturedCard extends StatelessWidget {
         const SizedBox(height: 8),
         Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: body(14, w: FontWeight.w800)),
         Row(children: [
-          Expanded(child: Text('${inr(t.price)} · ${t.label}', style: body(12.5, w: FontWeight.w700, color: C.leaf700))),
-          Press(
-            onTap: () { s.addToCart(p.id, t.label); toast(context, '${p.name} added'); },
-            child: Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(11)),
-              child: const Icon(Icons.add_rounded, color: Colors.white, size: 18),
-            ),
+          Expanded(child: Text(inCart > 0 ? inr(t.price) : '${inr(t.price)} · ${t.label}', maxLines: 1, overflow: TextOverflow.ellipsis, style: body(12.5, w: FontWeight.w700, color: C.leaf700))),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
+            child: inCart > 0
+                ? MiniStepper(key: const ValueKey('step'), value: inCart, onChanged: (n) => s.setCount(p.id, t.label, n))
+                : Press(
+                    key: const ValueKey('add'),
+                    onTap: p.out ? null : () => s.addToCart(p.id, t.label),
+                    child: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(11)),
+                      child: const Icon(Icons.add_rounded, color: Colors.white, size: 18),
+                    ),
+                  ),
           ),
         ]),
       ]),
