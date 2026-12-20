@@ -31,8 +31,6 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/logo/logo.png', width: 30, height: 30, filterQuality: FilterQuality.high)),
-                  const SizedBox(width: 8),
                   Text.rich(TextSpan(children: [
                     TextSpan(text: 'Budv', style: display(21, color: C.leaf800, w: FontWeight.w800)),
                     TextSpan(text: 'Mart', style: display(21, color: const Color(0xFFFF6A13), w: FontWeight.w800)),
