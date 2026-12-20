@@ -75,7 +75,11 @@ jobs:
           KSP: ${{ secrets.KEYSTORE_PASSWORD }}
           KP: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$GSJ" ]; then echo "$GSJ" | base64 -d > android/app/google-services.json; echo "Firebase config added"; fi
+          if [ -n "$GSJ" ]; then
+            # accepts the raw JSON or its base64 form
+            if printf '%s' "$GSJ" | head -c 1 | grep -q '{'; then printf '%s' "$GSJ" > android/app/google-services.json; else echo "$GSJ" | base64 -d > android/app/google-services.json; fi
+            python3 -c "import json;d=json.load(open('android/app/google-services.json'));print('Firebase config added for', d['project_info']['project_id'])"
+          fi
           if [ -n "$KS" ]; then
             echo "$KS" | base64 -d > android/app/release.jks
             printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=budvmart\nkeyPassword=%s\n' "$KSP" "$KP" > android/key.properties
