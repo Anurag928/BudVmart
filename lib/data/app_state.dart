@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'package:firebase_auth/firebase_auth.dart' show User;
+import 'package:firebase_auth/firebase_auth.dart' show User, FirebaseAuthException;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -327,7 +327,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (m.contains('apiexception: 10') || m.contains('developer_error')) return 'Google sign-in is not set up for this app build. Please install the latest version';
       if (m.contains('audience')) return 'Google sign-in is not set up for this app build. Please install the latest version';
       if (m.contains('cancel')) return 'Sign-in cancelled';
-      return 'Google sign-in failed. Please try again';
+      final code = e is FirebaseAuthException ? e.code : e.toString().replaceAll(RegExp(r'\s+'), ' ');
+      return 'Google sign-in failed (${code.length > 90 ? code.substring(0, 90) : code}). Please try again';
     }
   }
 

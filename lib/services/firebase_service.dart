@@ -146,9 +146,7 @@ class FirebaseService {
     final g = await google.signIn();
     if (g == null) return null;
     final a = await g.authentication;
-    // The ID token alone is enough for Firebase; leaving the access token out avoids
-    // "audience is not supported" when the build and the Firebase project disagree.
-    final cred = GoogleAuthProvider.credential(idToken: a.idToken);
+    final cred = GoogleAuthProvider.credential(accessToken: a.accessToken, idToken: a.idToken);
     final u = (await FirebaseAuth.instance.signInWithCredential(cred)).user!;
     return (uid: u.uid, name: u.displayName ?? '', email: u.email ?? '');
   }
