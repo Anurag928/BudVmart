@@ -118,15 +118,6 @@ class _SignInScreenState extends State<SignInScreen> {
             const AppImage('assets/img/hero.jpg').animate().scale(begin: const Offset(1.12, 1.12), end: const Offset(1, 1), duration: 2400.ms, curve: Curves.easeOutCubic),
             DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
                 colors: [C.leaf950.withOpacity(.55), C.leaf950.withOpacity(.35), C.leaf950.withOpacity(.95)], stops: const [0, .45, 1]))),
-            for (final (i, f) in const [('🍅', .08, .30), ('🥭', .80, .22), ('🌹', .70, .48), ('🥬', .14, .56), ('🍋', .88, .62)].indexed)
-              Positioned(
-                left: mq.size.width * f.$2, top: heroH * f.$3,
-                child: Text(f.$1, style: const TextStyle(fontSize: 30))
-                    .animate().fadeIn(delay: (500 + i * 140).ms, duration: 600.ms).scale(begin: const Offset(.4, .4), curve: Curves.easeOutBack)
-                    .then().animate(onPlay: (c) => c.repeat(reverse: true))
-                    .moveY(begin: 0, end: i.isEven ? -10 : 10, duration: (2200 + i * 300).ms, curve: Curves.easeInOut)
-                    .rotate(begin: 0, end: (i.isEven ? 1 : -1) * .02, duration: (2600 + i * 200).ms),
-              ),
           ]),
         ),
         SafeArea(
