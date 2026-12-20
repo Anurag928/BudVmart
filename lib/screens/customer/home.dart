@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/lang.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
@@ -27,8 +28,18 @@ class HomeScreen extends StatelessWidget {
         child: CustomScrollView(physics: const BouncingScrollPhysics(), slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-              child: Row(children: [
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/logo/logo.png', width: 30, height: 30, filterQuality: FilterQuality.high)),
+                  const SizedBox(width: 8),
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: 'Budv', style: display(21, color: C.leaf800, w: FontWeight.w800)),
+                    TextSpan(text: 'Mart', style: display(21, color: const Color(0xFFFF6A13), w: FontWeight.w800)),
+                  ])),
+                ]).animate().fadeIn(duration: 400.ms).slideX(begin: -.06),
+                const SizedBox(height: 12),
+                Row(children: [
                 Press(
                   onTap: () => go(context, const ProfileScreen()),
                   child: Container(
@@ -58,6 +69,7 @@ class HomeScreen extends StatelessWidget {
                         child: const Icon(Icons.notifications_none_rounded, size: 22)),
                   ),
                 ),
+                ]),
               ]),
             ),
           ),
