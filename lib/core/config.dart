@@ -11,7 +11,8 @@ class Config {
   static const pushUrl = String.fromEnvironment('PUSH_URL');
 
   static bool get pushReady => pushUrl.isNotEmpty;
-  static bool get razorpayReady => razorpayKey.isNotEmpty;
+  // Online payment needs the Razorpay Key ID and the worker that holds the Key Secret and verifies payments.
+  static bool get razorpayReady => razorpayKey.isNotEmpty && pushUrl.isNotEmpty;
   static bool get cloudinaryReady => cloudinaryCloud.isNotEmpty && cloudinaryPreset.isNotEmpty;
 
   // Demo-mode credentials (used only until Firebase is configured)
